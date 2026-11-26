@@ -1,0 +1,26 @@
+<?php
+
+use CodeIgniter\Router\RouteCollection;
+
+/** @var RouteCollection $routes */
+//$routes->get('/', 'Home::index');
+$routes->get('/', 'AuthController::login');
+$routes->get('/login', 'AuthController::login');
+$routes->get('dashboard', 'DashboardController::index');
+$routes->get('admin/akun', 'Admin\AkunController::index');
+$routes->get(
+    'admin/peran-unit',
+    'Admin\PeranUnitController::index'
+);
+$routes->get(
+    'admin/ruangan',
+    'Admin\RuanganController::index'
+);
+$routes->get('admin/akun/tambah', 'Admin\TambahAkunController::index');
+$routes->post('admin/akun/simpan', 'Admin\TambahAkunController::simpan');
+$routes->get('admin/akun/edit/(:num)', 'Admin\TambahAkunController::edit/$1');
+$routes->post('admin/akun/update/(:num)', 'Admin\TambahAkunController::update/$1');
+$routes->post(
+    'admin/akun/hapus/(:num)',
+    'Admin\AkunController::hapus/$1'
+);
