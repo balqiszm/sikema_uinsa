@@ -90,23 +90,17 @@ Peran & Unit
                         <th>Tingkat</th>
                     </tr>
                 </thead>
-
                 <tbody>
-                    <tr>
-                        <td>1</td>
-                        <td>HIMA Sistem Informasi</td>
-                        <td>Program Studi</td>
-                    </tr>
-                    <tr>
-                        <td>2</td>
-                        <td>UKM Universitas</td>
-                        <td>Universitas</td>
-                    </tr>
-                    <tr>
-                        <td>3</td>
-                        <td>DEMA Fakultas</td>
-                        <td>Fakultas</td>
-                    </tr>
+                    <?php foreach ($organisasi as $item): ?>
+                        <tr>
+                            <td><?= esc($item['id_organisasi']) ?></td>
+                            <td><?= esc($item['nama_organisasi']) ?></td>
+                            <td><?= esc($item['jenis_organisasi']) ?></td>
+                            <td><?= esc($item['nama_induk'] ?? '-') ?></td>
+                            <td><?= esc($item['prodi_fakultas_induk'] ?? '-') ?></td>
+                            <td><?= esc($item['status_aktif']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
                 </tbody>
             </table>
         </div>

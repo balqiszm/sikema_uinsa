@@ -18,9 +18,9 @@ Data Ruangan
         <input type="search" placeholder="Cari nama ruangan atau gedung...">
     </div>
 
-    <button class="primary-button" type="button">
+    <a href="<?= base_url('admin/ruangan/tambah') ?>" class="btn-primary">
         + Tambah Ruangan
-    </button>
+    </a>
 </div>
 
 <div class="account-table-card">
@@ -42,33 +42,37 @@ Data Ruangan
                     <th>Aksi</th>
                 </tr>
             </thead>
-
             <tbody>
-                <tr>
-                    <td>1</td>
-                    <td>Ruang Seminar</td>
-                    <td>Gedung Terpadu</td>
-                    <td>100 orang</td>
-                    <td>Fakultas</td>
-                    <td>
-                        <button class="table-action" type="button">
-                            Detail
-                        </button>
-                    </td>
-                </tr>
+                <?php foreach ($ruangan as $item): ?>
+                    <tr>
+                        <td><?= esc($item['id_ruangan']) ?></td>
+                        <td><?= esc($item['nama_ruangan']) ?></td>
+                        <td><?= esc($item['gedung_lokasi']) ?></td>
+                        <td><?= esc($item['kapasitas']) ?> orang</td>
+                        <td><?= esc($item['pengelola'] ?? '-') ?></td>
+                        <td><?= esc($item['status_aktif']) ?></td>                        
+                        <td>
+                            <a
+                                href="<?= base_url('admin/ruangan/edit/' . $item['id_ruangan']) ?>"
+                                class="btn-secondary"
+                            >
+                                Edit
+                            </a>
+                            <form
+                                action="<?= base_url('admin/ruangan/hapus/' . $item['id_ruangan']) ?>"
+                                method="post"
+                                style="display: inline;"
+                                onsubmit="return confirm('Yakin ingin menghapus ruangan ini?')"
+                            >
+                                <?= csrf_field() ?>
 
-                <tr>
-                    <td>2</td>
-                    <td>Ruang Kelas 1</td>
-                    <td>Gedung Fakultas</td>
-                    <td>40 orang</td>
-                    <td>Fakultas</td>
-                    <td>
-                        <button class="table-action" type="button">
-                            Detail
-                        </button>
-                    </td>
-                </tr>
+                                <button type="submit" class="btn-danger">
+                                    Hapus
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>

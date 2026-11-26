@@ -24,3 +24,25 @@ $routes->post(
     'admin/akun/hapus/(:num)',
     'Admin\AkunController::hapus/$1'
 );
+$routes->get(
+    'admin/ruangan/tambah',
+    'Admin\TambahRuanganController::index'
+);
+
+$routes->post(
+    'admin/ruangan/simpan',
+    'Admin\TambahRuanganController::simpan'
+);
+$routes->get(
+    'admin/ruangan/edit/(:num)',
+    'Admin\TambahRuanganController::edit/$1'
+);
+
+$routes->post(
+    'admin/ruangan/update/(:num)',
+    'Admin\TambahRuanganController::update/$1'
+);
+$routes->post(
+    'admin/ruangan/hapus/(:num)',
+    'Admin\TambahRuanganController::hapus/$1'
+);

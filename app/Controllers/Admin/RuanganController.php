@@ -8,6 +8,13 @@ class RuanganController extends BaseController
 {
     public function index()
     {
-        return view('admin/ruangan/index');
+        $db = \Config\Database::connect();
+
+        $data['ruangan'] = $db->table('ruangan')
+            ->orderBy('id_ruangan', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('admin/ruangan/index', $data);
     }
 }

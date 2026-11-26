@@ -731,3 +731,18 @@ body {
     border-radius: 10px;
     margin-bottom: 20px;
 }
+
+.btn-danger {
+    background: #dc3545;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.btn-danger:hover {
+    background: #bb2d3b;
+}
