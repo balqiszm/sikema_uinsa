@@ -6,6 +6,8 @@ use CodeIgniter\Router\RouteCollection;
 //$routes->get('/', 'Home::index');
 $routes->get('/', 'AuthController::login');
 $routes->get('/login', 'AuthController::login');
+$routes->post('login/proses', 'AuthController::prosesLogin');
+$routes->get('logout', 'AuthController::logout');
 $routes->get('dashboard', 'DashboardController::index');
 $routes->get('admin/akun', 'Admin\AkunController::index');
 $routes->get(
@@ -45,4 +47,31 @@ $routes->post(
 $routes->post(
     'admin/ruangan/hapus/(:num)',
     'Admin\TambahRuanganController::hapus/$1'
+);
+
+$routes->get(
+    'admin/organisasi/tambah',
+    'Admin\TambahOrganisasiController::index'
+);
+
+$routes->post(
+    'admin/organisasi/simpan',
+    'Admin\TambahOrganisasiController::simpan'
+);
+
+
+$routes->get(
+    'admin/organisasi/edit/(:num)',
+    'Admin\TambahOrganisasiController::edit/$1'
+);
+
+$routes->post(
+    'admin/organisasi/update/(:num)',
+    'Admin\TambahOrganisasiController::update/$1'
+);
+
+
+$routes->post(
+    'admin/organisasi/hapus/(:num)',
+    'Admin\TambahOrganisasiController::hapus/$1'
 );

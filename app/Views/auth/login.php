@@ -12,18 +12,39 @@
 
     <h2>Login</h2>
 
-    <form>
-        <label for="username">Username</label>
-        <input type="text" id="username" name="username">
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger">
+            <?= session()->getFlashdata('error') ?>
+        </div>
+    <?php endif; ?>
 
-        <br><br>
+    <?php if (session()->getFlashdata('success')): ?>
+        <div class="alert alert-success">
+            <?= session()->getFlashdata('success') ?>
+        </div>
+    <?php endif; ?>
 
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password">
+    <form action="<?= base_url('login/proses') ?>" method="post">
+        <?= csrf_field() ?>
 
-        <br><br>
+        <!-- Input username/email -->
+        <input
+            type="text"
+            name="username_email"
+            placeholder="Username atau Email"
+            value="<?= old('username_email') ?>"
+            required
+        >
 
-        <button type="submit">Masuk</button>
+        <!-- Input password -->
+        <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            required
+        >
+
+        <button type="submit">Login</button>
     </form>
 
 </body>

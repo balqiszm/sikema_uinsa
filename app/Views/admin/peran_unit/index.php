@@ -12,6 +12,18 @@ Peran & Unit
     <p>Kelola peran pengguna dan unit organisasi SI-KEMA.</p>
 </div>
 
+<?php if (session()->getFlashdata('success')): ?>
+    <div class="alert-success">
+        <?= esc(session()->getFlashdata('success')) ?>
+    </div>
+<?php endif; ?>
+
+<?php if (session()->getFlashdata('error')): ?>
+    <div class="alert-danger">
+        <?= esc(session()->getFlashdata('error')) ?>
+    </div>
+<?php endif; ?>
+
 <div class="management-grid">
 
     <!-- Pengelolaan Peran -->
@@ -76,9 +88,9 @@ Peran & Unit
                 <p>Daftar organisasi yang terdaftar dalam sistem.</p>
             </div>
 
-            <button class="primary-button" type="button">
-                + Tambah Unit
-            </button>
+            <a href="<?= base_url('admin/organisasi/tambah') ?>" class="btn-primary">
+                + Tambah Unit Organisasi
+            </a>
         </div>
 
         <div class="table-wrapper">
@@ -88,6 +100,7 @@ Peran & Unit
                         <th>No.</th>
                         <th>Nama Unit</th>
                         <th>Tingkat</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -99,6 +112,35 @@ Peran & Unit
                             <td><?= esc($item['nama_induk'] ?? '-') ?></td>
                             <td><?= esc($item['prodi_fakultas_induk'] ?? '-') ?></td>
                             <td><?= esc($item['status_aktif']) ?></td>
+                            <td style="white-space: nowrap;">
+                                <a
+                                    href="<?= base_url('admin/organisasi/edit/' . $item['id_organisasi']) ?>"
+                                    class="btn-secondary"
+                                >
+                                    Edit
+                                </a>
+                            </td>
+                            <td style="white-space: nowrap;">
+                                <a
+                                    href="<?= base_url('admin/organisasi/edit/' . $item['id_organisasi']) ?>"
+                                    class="btn-secondary"
+                                >
+                                    Edit
+                                </a>
+
+                                <form
+                                    action="<?= base_url('admin/organisasi/hapus/' . $item['id_organisasi']) ?>"
+                                    method="post"
+                                    style="display: inline-block; margin-left: 6px;"
+                                    onsubmit="return confirm('Yakin ingin menghapus unit organisasi ini?')"
+                                >
+                                    <?= csrf_field() ?>
+
+                                    <button type="submit" class="btn-danger">
+                                        Hapus
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
