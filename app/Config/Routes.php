@@ -3,75 +3,194 @@
 use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
-//$routes->get('/', 'Home::index');
+
+// ==============================
+// AUTHENTICATION
+// ==============================
 $routes->get('/', 'AuthController::login');
-$routes->get('/login', 'AuthController::login');
+$routes->get('login', 'AuthController::login');
 $routes->post('login/proses', 'AuthController::prosesLogin');
 $routes->get('logout', 'AuthController::logout');
-$routes->get('dashboard', 'DashboardController::index');
-$routes->get('admin/akun', 'Admin\AkunController::index');
+
+// ==============================
+// DASHBOARD
+// ==============================
 $routes->get(
-    'admin/peran-unit',
-    'Admin\PeranUnitController::index'
+    'dashboard',
+    'DashboardController::index',
+    ['filter' => ['auth', 'role:1,2,3,4,5']]
 );
+
+// ==============================
+// ADMIN - KELOLA AKUN
+// ==============================
 $routes->get(
-    'admin/ruangan',
-    'Admin\RuanganController::index'
+    'admin/akun',
+    'Admin\AkunController::index',
+    ['filter' => ['auth', 'role:5']]
 );
-$routes->get('admin/akun/tambah', 'Admin\TambahAkunController::index');
-$routes->post('admin/akun/simpan', 'Admin\TambahAkunController::simpan');
-$routes->get('admin/akun/edit/(:num)', 'Admin\TambahAkunController::edit/$1');
-$routes->post('admin/akun/update/(:num)', 'Admin\TambahAkunController::update/$1');
+
+$routes->get(
+    'admin/akun/tambah',
+    'Admin\TambahAkunController::index',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->post(
+    'admin/akun/simpan',
+    'Admin\TambahAkunController::simpan',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->get(
+    'admin/akun/edit/(:num)',
+    'Admin\TambahAkunController::edit/$1',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->post(
+    'admin/akun/update/(:num)',
+    'Admin\TambahAkunController::update/$1',
+    ['filter' => ['auth', 'role:5']]
+);
+
 $routes->post(
     'admin/akun/hapus/(:num)',
-    'Admin\AkunController::hapus/$1'
-);
-$routes->get(
-    'admin/ruangan/tambah',
-    'Admin\TambahRuanganController::index'
+    'Admin\AkunController::hapus/$1',
+    ['filter' => ['auth', 'role:5']]
 );
 
-$routes->post(
-    'admin/ruangan/simpan',
-    'Admin\TambahRuanganController::simpan'
-);
+// ==============================
+// ADMIN - PERAN & UNIT ORGANISASI
+// ==============================
 $routes->get(
-    'admin/ruangan/edit/(:num)',
-    'Admin\TambahRuanganController::edit/$1'
-);
-
-$routes->post(
-    'admin/ruangan/update/(:num)',
-    'Admin\TambahRuanganController::update/$1'
-);
-$routes->post(
-    'admin/ruangan/hapus/(:num)',
-    'Admin\TambahRuanganController::hapus/$1'
+    'admin/peran-unit',
+    'Admin\PeranUnitController::index',
+    ['filter' => ['auth', 'role:5']]
 );
 
 $routes->get(
     'admin/organisasi/tambah',
-    'Admin\TambahOrganisasiController::index'
+    'Admin\TambahOrganisasiController::index',
+    ['filter' => ['auth', 'role:5']]
 );
 
 $routes->post(
     'admin/organisasi/simpan',
-    'Admin\TambahOrganisasiController::simpan'
+    'Admin\TambahOrganisasiController::simpan',
+    ['filter' => ['auth', 'role:5']]
 );
-
 
 $routes->get(
     'admin/organisasi/edit/(:num)',
-    'Admin\TambahOrganisasiController::edit/$1'
+    'Admin\TambahOrganisasiController::edit/$1',
+    ['filter' => ['auth', 'role:5']]
 );
 
 $routes->post(
     'admin/organisasi/update/(:num)',
-    'Admin\TambahOrganisasiController::update/$1'
+    'Admin\TambahOrganisasiController::update/$1',
+    ['filter' => ['auth', 'role:5']]
 );
-
 
 $routes->post(
     'admin/organisasi/hapus/(:num)',
-    'Admin\TambahOrganisasiController::hapus/$1'
+    'Admin\TambahOrganisasiController::hapus/$1',
+    ['filter' => ['auth', 'role:5']]
 );
+
+// ==============================
+// ADMIN - DATA RUANGAN
+// ==============================
+$routes->get(
+    'admin/ruangan',
+    'Admin\RuanganController::index',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->get(
+    'admin/ruangan/tambah',
+    'Admin\TambahRuanganController::index',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->post(
+    'admin/ruangan/simpan',
+    'Admin\TambahRuanganController::simpan',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->get(
+    'admin/ruangan/edit/(:num)',
+    'Admin\TambahRuanganController::edit/$1',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->post(
+    'admin/ruangan/update/(:num)',
+    'Admin\TambahRuanganController::update/$1',
+    ['filter' => ['auth', 'role:5']]
+);
+
+$routes->post(
+    'admin/ruangan/hapus/(:num)',
+    'Admin\TambahRuanganController::hapus/$1',
+    ['filter' => ['auth', 'role:5']]
+);
+
+// ==============================
+// PENGAJU - PENGAJUAN KEGIATAN, REVISI, TRACKING
+// ==============================
+$routes->get('pengaju/pengajuan', 'Pengaju\PengajuanController::index', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/kegiatan/ajukan', 'Pengaju\PengajuanController::ajukan', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/kegiatan/edit/(:num)', 'Pengaju\PengajuanController::edit/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/simpan', 'Pengaju\PengajuanController::simpan', ['filter' => ['auth', 'role:1']]);
+
+$routes->get('pengaju/kegiatan/dokumen/(:num)', 'Pengaju\PengajuanController::dokumen/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/dokumen/(:num)', 'Pengaju\PengajuanController::simpanDokumen/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/dokumen/hapus/(:num)', 'Pengaju\PengajuanController::hapusDokumen/$1', ['filter' => ['auth', 'role:1']]);
+
+$routes->get('pengaju/kegiatan/ruangan/(:num)', 'Pengaju\PengajuanController::ruangan/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/ruangan/(:num)', 'Pengaju\PengajuanController::simpanRuangan/$1', ['filter' => ['auth', 'role:1']]);
+
+$routes->get('pengaju/kegiatan/review/(:num)', 'Pengaju\PengajuanController::review/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/submit/(:num)', 'Pengaju\PengajuanController::submit/$1', ['filter' => ['auth', 'role:1']]);
+
+$routes->get('pengaju/kegiatan/detail/(:num)', 'Pengaju\PengajuanController::detail/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/kegiatan/revisi/(:num)', 'Pengaju\PengajuanController::revisi/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/revisi/(:num)', 'Pengaju\PengajuanController::simpanRevisi/$1', ['filter' => ['auth', 'role:1']]);
+
+$routes->get('pengaju/template/(:alpha)', 'Pengaju\PengajuanController::template/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/berkas/(:segment)/(:num)', 'Pengaju\PengajuanController::berkas/$1/$2', ['filter' => ['auth', 'role:1']]);
+
+// ==============================
+// PENGAJU - PEMINJAMAN RUANGAN (UC-07)
+// ==============================
+$routes->get('pengaju/peminjaman', 'Pengaju\PeminjamanController::index', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/peminjaman/ajukan', 'Pengaju\PeminjamanController::ajukan', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/peminjaman/jadwal', 'Pengaju\PeminjamanController::jadwalJson', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/peminjaman/simpan', 'Pengaju\PeminjamanController::simpan', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/peminjaman/detail/(:num)', 'Pengaju\PeminjamanController::detail/$1', ['filter' => ['auth', 'role:1']]);
+
+// ==============================
+// PENGAJU - SK, DANA & PELAKSANAAN (UC-10, UC-12)
+// ==============================
+$routes->get('pengaju/sk-dana', 'Pengaju\SkDanaController::index', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/sk-dana/ajukan/(:num)', 'Pengaju\SkDanaController::ajukanDana/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/sk-dana/simpan/(:num)', 'Pengaju\SkDanaController::simpanDana/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/sk-dana/status/(:num)', 'Pengaju\SkDanaController::statusDana/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/sk-dana/pelaksanaan/(:num)', 'Pengaju\SkDanaController::tandaiPelaksanaan/$1', ['filter' => ['auth', 'role:1']]);
+
+// ==============================
+// PENGAJU - LPJ (UC-13)
+// ==============================
+$routes->get('pengaju/lpj', 'Pengaju\LpjController::index', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/lpj/unggah/(:num)', 'Pengaju\LpjController::unggah/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/lpj/simpan/(:num)', 'Pengaju\LpjController::simpan/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/lpj/selesai/(:num)', 'Pengaju\LpjController::selesai/$1', ['filter' => ['auth', 'role:1']]);
+
+// ==============================
+// PENGAJU - NOTIFIKASI (UC-06)
+// ==============================
+$routes->get('pengaju/notifikasi', 'Pengaju\NotifikasiController::index', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/notifikasi/buka/(:num)', 'Pengaju\NotifikasiController::buka/$1', ['filter' => ['auth', 'role:1']]);

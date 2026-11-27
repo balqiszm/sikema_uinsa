@@ -1,0 +1,315 @@
+<?php
+
+namespace App\Controllers\Pengaju;
+
+use App\Models\PeminjamanRuanganModel;
+
+class PeminjamanController extends BasePengajuController
+{
+    /**
+     * Daftar peminjaman ruangan organisasi pengaju (Layar 09, 12).
+     */
+    public function index()
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Akun pengaju belum terhubung ke unit organisasi.');
+        }
+
+        $statusFilter = strtolower(trim((string) $this->request->getGet('status')));
+        $db           = \Config\Database::connect();
+
+        $rows = $db->table('peminjaman_ruangan pr')
+            ->select('pr.*, r.nama_ruangan, r.gedung_lokasi, pk.nama_kegiatan, pk.kode_pengajuan')
+            ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
+            ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = pr.id_pengajuan', 'left')
+            ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
+            ->where('p.id_organisasi', $pengaju['id_organisasi'])
+            ->orderBy('pr.id_peminjaman', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        $filtered = array_values(array_filter($rows, static function (array $row) use ($statusFilter): bool {
+            $st = $row['status_peminjaman'];
+            return match ($statusFilter) {
+                'dicek'     => in_array($st, ['Diajukan', 'Diproses'], true),
+                'revisi'    => $st === 'Perlu Revisi',
+                'disetujui' => $st === 'Disetujui',
+                'ditolak'   => in_array($st, ['Ditolak', 'Dibatalkan'], true),
+                default     => true,
+            };
+        }));
+
+        return view('pengaju/peminjaman/index', [
+            'pengaju'      => $pengaju,
+            'peminjaman'   => $filtered,
+            'statusFilter' => $statusFilter ?: 'semua',
+        ]);
+    }
+
+    /**
+     * Form Ajukan Peminjaman Ruangan & Jadwal (Layar 10).
+     */
+    public function ajukan()
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Akun pengaju belum terhubung ke unit organisasi.');
+        }
+
+        $db       = \Config\Database::connect();
+        $ruangans = $db->table('ruangan')
+            ->where('status_aktif', 'Aktif')
+            ->orderBy('nama_ruangan', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $approvedProposals = $db->table('pengajuan_kegiatan')
+            ->where('id_organisasi', $pengaju['id_organisasi'])
+            ->where('status_pengajuan', 'Disetujui')
+            ->orderBy('id_pengajuan', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return view('pengaju/peminjaman/form', [
+            'pengaju'           => $pengaju,
+            'ruangans'          => $ruangans,
+            'approvedProposals' => $approvedProposals,
+        ]);
+    }
+
+    /**
+     * Endpoint JSON jadwal ruangan untuk pengecekan bentrok pada form (UC-07 #2).
+     */
+    public function jadwalJson()
+    {
+        $idRuangan = (int) $this->request->getGet('id_ruangan');
+        $tanggal   = trim((string) $this->request->getGet('tanggal'));
+
+        if ($idRuangan <= 0 || $tanggal === '') {
+            return $this->response->setJSON(['slots' => []]);
+        }
+
+        $db = \Config\Database::connect();
+
+        $jadwal = $db->table('jadwal_ruangan')
+            ->select('waktu_mulai, waktu_selesai, keterangan')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal', $tanggal)
+            ->orderBy('waktu_mulai', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $pinjaman = $db->table('peminjaman_ruangan')
+            ->select('waktu_mulai, waktu_selesai, keperluan AS keterangan, status_peminjaman')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal_pinjam', $tanggal)
+            ->whereIn('status_peminjaman', ['Diajukan', 'Diproses', 'Disetujui'])
+            ->orderBy('waktu_mulai', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $slots = [];
+        foreach ($jadwal as $j) {
+            $slots[] = [
+                'mulai'   => substr($j['waktu_mulai'], 0, 5),
+                'selesai' => substr($j['waktu_selesai'], 0, 5),
+                'label'   => $j['keterangan'] ?: 'Jadwal Terpakai',
+                'status'  => 'Terpakai',
+            ];
+        }
+        foreach ($pinjaman as $p) {
+            $slots[] = [
+                'mulai'   => substr($p['waktu_mulai'], 0, 5),
+                'selesai' => substr($p['waktu_selesai'], 0, 5),
+                'label'   => $p['keperluan'] . ' (' . $p['status_peminjaman'] . ')',
+                'status'  => $p['status_peminjaman'] === 'Disetujui' ? 'Terpakai' : 'Menunggu',
+            ];
+        }
+
+        usort($slots, static fn ($a, $b) => strcmp($a['mulai'], $b['mulai']));
+
+        return $this->response->setJSON(['slots' => $slots]);
+    }
+
+    /**
+     * Simpan pengajuan peminjaman ruangan (Layar 10 -> Layar 13).
+     */
+    public function simpan()
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $rules = [
+            'id_ruangan'     => 'required|is_natural_no_zero',
+            'tanggal_pinjam' => 'required|valid_date[Y-m-d]',
+            'waktu_mulai'    => 'required',
+            'waktu_selesai'  => 'required',
+            'jumlah_peserta' => 'required|is_natural_no_zero',
+            'keperluan'      => 'required|min_length[3]|max_length[255]',
+        ];
+
+        if (!$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $idRuangan     = (int) $this->request->getPost('id_ruangan');
+        $tanggalPinjam = (string) $this->request->getPost('tanggal_pinjam');
+        $waktuMulai    = (string) $this->request->getPost('waktu_mulai');
+        $waktuSelesai  = (string) $this->request->getPost('waktu_selesai');
+        $jumlahPeserta = (int) $this->request->getPost('jumlah_peserta');
+        $keperluan     = trim((string) $this->request->getPost('keperluan'));
+        $keterkaitan   = (string) $this->request->getPost('keterkaitan');
+        $idPengajuan   = $keterkaitan === 'proposal' ? (int) $this->request->getPost('id_pengajuan') : null;
+
+        if ($waktuSelesai <= $waktuMulai) {
+            return redirect()->back()->withInput()->with('errors', ['Jam selesai harus lebih besar dari jam mulai.']);
+        }
+
+        $db = \Config\Database::connect();
+        if ($idPengajuan !== null) {
+            if ($idPengajuan <= 0) {
+                return redirect()->back()->withInput()->with('errors', ['Pilih proposal yang disetujui atau pilih Tanpa proposal.']);
+            }
+            $prop = $db->table('pengajuan_kegiatan')
+                ->where('id_pengajuan', $idPengajuan)
+                ->where('id_organisasi', $pengaju['id_organisasi'])
+                ->get()
+                ->getRowArray();
+            if (!$prop) {
+                return redirect()->back()->withInput()->with('errors', ['Proposal tidak ditemukan.']);
+            }
+        }
+
+        // Cek bentrok pada jadwal_ruangan & peminjaman yang sudah disetujui
+        $bentrokJadwal = $db->table('jadwal_ruangan')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal', $tanggalPinjam)
+            ->where('waktu_mulai <', $waktuSelesai)
+            ->where('waktu_selesai >', $waktuMulai)
+            ->countAllResults();
+
+        $bentrokPinjam = $db->table('peminjaman_ruangan')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal_pinjam', $tanggalPinjam)
+            ->where('status_peminjaman', 'Disetujui')
+            ->where('waktu_mulai <', $waktuSelesai)
+            ->where('waktu_selesai >', $waktuMulai)
+            ->countAllResults();
+
+        if ($bentrokJadwal > 0 || $bentrokPinjam > 0) {
+            return redirect()->back()->withInput()->with('errors', [
+                'Jadwal yang dipilih bentrok dengan penggunaan ruangan lain. Silakan pilih waktu atau ruangan lain.',
+            ]);
+        }
+
+        $kode            = 'PJM-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $peminjamanModel = new PeminjamanRuanganModel();
+
+        $db->transStart();
+        $peminjamanModel->insert([
+            'id_ruangan'          => $idRuangan,
+            'id_pengaju'          => (int) $pengaju['id_pengguna'],
+            'id_pengajuan'        => $idPengajuan,
+            'kode_peminjaman'     => $kode,
+            'tanggal_pinjam'      => $tanggalPinjam,
+            'waktu_mulai'         => $waktuMulai,
+            'waktu_selesai'       => $waktuSelesai,
+            'jumlah_peserta'      => $jumlahPeserta,
+            'keperluan'           => $keperluan,
+            'status_ketersediaan' => 'Belum Dicek',
+            'status_peminjaman'   => 'Diajukan',
+        ]);
+        $idPeminjaman = (int) $peminjamanModel->getInsertID();
+
+        $this->recordRiwayat(
+            (int) $pengaju['id_pengguna'],
+            'Diajukan',
+            'Diajukan',
+            ($pengaju['nama_organisasi'] ?? 'Pengaju') . ' — Mengajukan peminjaman ruangan (' . $kode . ')',
+            $idPengajuan,
+            $idPeminjaman
+        );
+
+        // Semua pengaju peminjaman ruangan diperiksa Fakultas/Akademik (role 3) — BR-06
+        $this->notifyRole(
+            3,
+            'Permohonan peminjaman ruangan ' . $kode . ' (' . $keperluan . ') menunggu pemeriksaan Fakultas/Akademik.',
+            $idPengajuan,
+            $idPeminjaman
+        );
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('errors', ['Gagal menyimpan permohonan peminjaman ruangan.']);
+        }
+
+        $detail = $db->table('peminjaman_ruangan pr')
+            ->select('pr.*, r.nama_ruangan, r.gedung_lokasi')
+            ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
+            ->where('pr.id_peminjaman', $idPeminjaman)
+            ->get()
+            ->getRowArray();
+
+        return view('pengaju/peminjaman/konfirmasi', [
+            'pengaju'    => $pengaju,
+            'peminjaman' => $detail,
+        ]);
+    }
+
+    /**
+     * Detail & Status Peminjaman Ruangan (Layar 14).
+     */
+    public function detail(int $id)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $db = \Config\Database::connect();
+        $peminjaman = $db->table('peminjaman_ruangan pr')
+            ->select('pr.*, r.nama_ruangan, r.gedung_lokasi, r.kapasitas, pk.nama_kegiatan, pk.kode_pengajuan, p.id_organisasi')
+            ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
+            ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = pr.id_pengajuan', 'left')
+            ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
+            ->where('pr.id_peminjaman', $id)
+            ->get()
+            ->getRowArray();
+
+        if (!$peminjaman || (int) $peminjaman['id_organisasi'] !== (int) $pengaju['id_organisasi']) {
+            return redirect()->to(base_url('pengaju/peminjaman'))
+                ->with('error', 'Data peminjaman tidak ditemukan atau bukan milik organisasi Anda.');
+        }
+
+        $nodin = $db->table('nodin_sk ns')
+            ->select('ns.*, p.nama AS nama_penerbit, r.nama_role AS role_penerbit')
+            ->join('pengguna p', 'p.id_pengguna = ns.id_penerbit', 'left')
+            ->join('role r', 'r.id_role = p.id_role', 'left')
+            ->where('ns.id_peminjaman', $id)
+            ->where('ns.jenis_dokumen', 'Nota Dinas')
+            ->orderBy('ns.tanggal_terbit', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        $keputusan = $db->table('keputusan k')
+            ->select('k.*, p.nama AS nama_pemeriksa, r.nama_role AS role_pemeriksa')
+            ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
+            ->join('role r', 'r.id_role = p.id_role', 'left')
+            ->where('k.id_peminjaman', $id)
+            ->orderBy('k.waktu_keputusan', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        return view('pengaju/peminjaman/detail', [
+            'pengaju'    => $pengaju,
+            'peminjaman' => $peminjaman,
+            'nodin'      => $nodin,
+            'keputusan'  => $keputusan,
+        ]);
+    }
+}

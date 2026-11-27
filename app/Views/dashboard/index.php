@@ -7,6 +7,16 @@ Beranda Admin
 
 <?= $this->section('content') ?>
 
+<h2>
+    Selamat datang,
+    <?= esc(session()->get('nama') ?? 'Pengguna') ?>!
+</h2>
+
+<p>
+    Kamu login sebagai
+    <?= esc(session()->get('nama_role') ?? '-') ?>.
+</p>
+
 <div class="page-heading">
     <h1>Beranda Admin</h1>
     <p>Ringkasan akun, unit organisasi, dan data pendukung sistem.</p>

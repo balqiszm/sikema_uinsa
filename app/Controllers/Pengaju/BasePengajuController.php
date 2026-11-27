@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Controllers\Pengaju;
+
+use App\Controllers\BaseController;
+use App\Models\NotifikasiModel;
+use App\Models\RiwayatStatusModel;
+use CodeIgniter\HTTP\Files\UploadedFile;
+
+abstract class BasePengajuController extends BaseController
+{
+    /**
+     * Ambil data pengguna login beserta organisasinya langsung dari database.
+     */
+    protected function getCurrentPengaju(): ?array
+    {
+        $idPengguna = (int) session()->get('id_pengguna');
+        if ($idPengguna <= 0) {
+            return null;
+        }
+
+        $db = \Config\Database::connect();
+
+        return $db->table('pengguna')
+            ->select('
+                pengguna.id_pengguna,
+                pengguna.id_role,
+                pengguna.id_organisasi,
+                pengguna.nama,
+                organisasi.nama_organisasi,
+                organisasi.jenis_organisasi,
+                organisasi.prodi_fakultas_induk
+            ')
+            ->join('organisasi', 'organisasi.id_organisasi = pengguna.id_organisasi', 'left')
+            ->where('pengguna.id_pengguna', $idPengguna)
+            ->get()
+            ->getRowArray();
+    }
+
+    /**
+     * Tentukan jalur pemeriksa otomatis berdasarkan jenis_organisasi (BR-01, BR-02, BR-03).
+     *
+     * @return list<array{tahap: string, peran: string, keterangan: string, id_role: int}>
+     */
+    protected function getJalurPemeriksa(?array $pengaju): array
+    {
+        if (!$pengaju || empty($pengaju['jenis_organisasi'])) {
+            return [];
+        }
+
+        $db    = \Config\Database::connect();
+        $roles = $db->table('role')->get()->getResultArray();
+        $byId  = [];
+        foreach ($roles as $role) {
+            $byId[(int) $role['id_role']] = $role;
+        }
+
+        $jenis = $pengaju['jenis_organisasi'];
+        $induk = $pengaju['prodi_fakultas_induk'] ?: 'Unit terkait';
+        $jalur = [];
+
+        if ($jenis === 'HIMA') {
+            if (isset($byId[2])) {
+                $jalur[] = [
+                    'id_role'    => 2,
+                    'tahap'      => 'Pemeriksa 1',
+                    'peran'      => $byId[2]['nama_role'],
+                    'keterangan' => $byId[2]['deskripsi'] . ' (' . $induk . ')',
+                ];
+            }
+            if (isset($byId[3])) {
+                $jalur[] = [
+                    'id_role'    => 3,
+                    'tahap'      => 'Pemeriksa 2',
+                    'peran'      => $byId[3]['nama_role'],
+                    'keterangan' => $byId[3]['deskripsi'],
+                ];
+            }
+        } elseif ($jenis === 'UKM Fakultas' || $jenis === 'DEMA Fakultas') {
+            if (isset($byId[3])) {
+                $jalur[] = [
+                    'id_role'    => 3,
+                    'tahap'      => 'Pemeriksa 1',
+                    'peran'      => $byId[3]['nama_role'],
+                    'keterangan' => $byId[3]['deskripsi'] . ' (' . $induk . ')',
+                ];
+            }
+        } elseif ($jenis === 'UKM Universitas' || $jenis === 'DEMA Universitas') {
+            if (isset($byId[4])) {
+                $jalur[] = [
+                    'id_role'    => 4,
+                    'tahap'      => 'Pemeriksa 1',
+                    'peran'      => $byId[4]['nama_role'],
+                    'keterangan' => $byId[4]['deskripsi'] . ' (' . $induk . ')',
+                ];
+            }
+        }
+
+        return $jalur;
+    }
+
+    /**
+     * Dapatkan role pemeriksa pertama dan label tahap awal proposal.
+     *
+     * @return array{role_id: int, tahap: string, label: string}
+     */
+    protected function getInitialProposalExaminer(?array $pengaju): array
+    {
+        $jenis = $pengaju['jenis_organisasi'] ?? '';
+        if ($jenis === 'HIMA') {
+            return ['role_id' => 2, 'tahap' => 'Prodi', 'label' => 'Prodi'];
+        }
+        if ($jenis === 'UKM Fakultas' || $jenis === 'DEMA Fakultas') {
+            return ['role_id' => 3, 'tahap' => 'Fakultas/Akademik', 'label' => 'Fakultas/Akademik'];
+        }
+        return ['role_id' => 4, 'tahap' => 'Wakil Rektor', 'label' => 'Wakil Rektor'];
+    }
+
+    /**
+     * Dapatkan role verifikator LPJ (BR-11).
+     *
+     * @return array{role_id: int, label: string}
+     */
+    protected function getLpjExaminer(?array $pengaju): array
+    {
+        $jenis = $pengaju['jenis_organisasi'] ?? '';
+        if ($jenis === 'HIMA') {
+            return ['role_id' => 2, 'label' => 'Prodi'];
+        }
+        if ($jenis === 'UKM Fakultas' || $jenis === 'DEMA Fakultas') {
+            return ['role_id' => 3, 'label' => 'Fakultas/Akademik'];
+        }
+        return ['role_id' => 4, 'label' => 'Wakil Rektor'];
+    }
+
+    /**
+     * Kirim notifikasi dalam aplikasi ke semua akun aktif dengan role tertentu.
+     */
+    protected function notifyRole(int $roleId, string $pesan, ?int $idPengajuan = null, ?int $idPeminjaman = null): void
+    {
+        $db         = \Config\Database::connect();
+        $recipients = $db->table('pengguna')
+            ->select('id_pengguna')
+            ->where('id_role', $roleId)
+            ->where('status_akun', 'Aktif')
+            ->get()
+            ->getResultArray();
+
+        $notifModel = new NotifikasiModel();
+        $now        = date('Y-m-d H:i:s');
+
+        foreach ($recipients as $row) {
+            $notifModel->insert([
+                'id_penerima'   => (int) $row['id_pengguna'],
+                'id_pengajuan'  => $idPengajuan,
+                'id_peminjaman' => $idPeminjaman,
+                'pesan'         => $pesan,
+                'kanal'         => 'Aplikasi',
+                'status_baca'   => 'Belum Dibaca',
+                'waktu'         => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Catat riwayat status (BR-13).
+     */
+    protected function recordRiwayat(
+        int $idPelaku,
+        string $tahapProses,
+        string $status,
+        string $aksi,
+        ?int $idPengajuan = null,
+        ?int $idPeminjaman = null
+    ): void {
+        $riwayatModel = new RiwayatStatusModel();
+        $riwayatModel->insert([
+            'id_pengajuan'  => $idPengajuan,
+            'id_peminjaman' => $idPeminjaman,
+            'id_pelaku'     => $idPelaku,
+            'tahap_proses'  => $tahapProses,
+            'status'        => $status,
+            'aksi'          => $aksi,
+            'waktu'         => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /**
+     * Validasi dan simpan file PDF ke writable/uploads/{subDir}.
+     *
+     * @return array{ok: bool, error?: string, path?: string, original_name?: string, size_kb?: float}
+     */
+    protected function storeUploadedPdf(?UploadedFile $file, string $subDir, int $maxMb = 10): array
+    {
+        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return ['ok' => false, 'error' => 'Tidak ada file yang dipilih.'];
+        }
+
+        if (!$file->isValid()) {
+            return ['ok' => false, 'error' => 'Gagal mengunggah file: ' . $file->getErrorString()];
+        }
+
+        $ext  = strtolower($file->getClientExtension());
+        $mime = strtolower((string) $file->getMimeType());
+        if ($ext !== 'pdf' || !in_array($mime, ['application/pdf', 'application/x-pdf', 'application/octet-stream'], true)) {
+            return ['ok' => false, 'error' => 'Berkas "' . $file->getClientName() . '" harus berformat PDF.'];
+        }
+
+        $maxBytes = $maxMb * 1024 * 1024;
+        if ($file->getSize() > $maxBytes) {
+            return ['ok' => false, 'error' => 'Ukuran berkas "' . $file->getClientName() . '" maksimal ' . $maxMb . ' MB.'];
+        }
+
+        $targetDir = WRITEPATH . 'uploads/' . trim($subDir, '/');
+        if (!is_dir($targetDir)) {
+            mkdir($targetDir, 0775, true);
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($targetDir, $newName);
+
+        return [
+            'ok'            => true,
+            'path'          => 'uploads/' . trim($subDir, '/') . '/' . $newName,
+            'original_name' => $file->getClientName(),
+            'size_kb'       => round($file->getSizeByUnit('kb'), 2),
+        ];
+    }
+}

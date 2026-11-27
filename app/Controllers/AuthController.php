@@ -6,16 +6,18 @@ use App\Models\PenggunaModel;
 
 class AuthController extends BaseController
 {
-    public function login()
+    public function showLogin()
     {
-        // Jika sudah login, langsung ke dashboard
-        if (session()->get('logged_in')) {
-            return redirect()->to(base_url('dashboard'));
-        }
-
+        // Always display the login view, even if a user is already logged in.
+        // This route is used for the root URL '/' as required.
         return view('auth/login');
     }
 
+   public function login()
+    {
+        return view('auth/login');
+    }
+    
     public function prosesLogin()
     {
         $username = $this->request->getPost('username_email');
@@ -76,7 +78,17 @@ class AuthController extends BaseController
 
     public function logout()
     {
+        // Explicitly clear all authentication related session data
+        $keys = ['id_pengguna', 'nama', 'username', 'id_role', 'nama_role', 'logged_in'];
+        foreach ($keys as $key) {
+            session()->remove($key);
+        }
+        // Destroy the entire session to prevent any leftover data
         session()->destroy();
+
+        // Regenerate session ID for security
+        session()->start(); // start a new session
+        session()->regenerate();
 
         return redirect()->to(base_url('login'))
             ->with('success', 'Kamu berhasil logout.');
