@@ -117,11 +117,6 @@ $rows = !empty($rabItems) ? $rabItems : [['uraian_item' => '', 'jumlah' => 1, 'h
             <textarea id="deskripsi_konsep" name="deskripsi_konsep" required><?= esc(old('deskripsi_konsep', $pengajuan['deskripsi_konsep'])) ?></textarea>
         </div>
 
-        <div class="form-group">
-            <label for="susunan_acara">Susunan Acara <span class="required-mark">*</span></label>
-            <textarea id="susunan_acara" name="susunan_acara" required><?= esc(old('susunan_acara', $pengajuan['susunan_acara'])) ?></textarea>
-        </div>
-
         <div class="rab-section">
             <div class="rab-header">
                 <h3>Rincian RAB</h3>

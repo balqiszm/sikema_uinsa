@@ -30,12 +30,6 @@ class NotifikasiController extends BasePengajuController
             ->get()
             ->getResultArray();
 
-        // UC-06 Alur Utama #3: Tandai telah dibaca saat membuka menu Notifikasi
-        $db->table('notifikasi')
-            ->where('id_penerima', $idPengguna)
-            ->where('status_baca', 'Belum Dibaca')
-            ->update(['status_baca' => 'Dibaca']);
-
         return view('pengaju/notifikasi/index', [
             'pengaju'    => $pengaju,
             'notifikasi' => $notifikasi,
@@ -67,8 +61,12 @@ class NotifikasiController extends BasePengajuController
         }
 
         if (!empty($notif['id_pengajuan'])) {
-            if (stripos((string) $notif['pesan'], 'LPJ') !== false) {
+            $message = (string) $notif['pesan'];
+            if (stripos($message, 'LPJ') !== false) {
                 return redirect()->to(base_url('pengaju/lpj/unggah/' . $notif['id_pengajuan']));
+            }
+            if (preg_match('/\b(SK|Nota Dinas|dana|pencairan|pelaksanaan)\b/i', $message)) {
+                return redirect()->to(base_url('pengaju/sk-dana'));
             }
             return redirect()->to(base_url('pengaju/kegiatan/detail/' . $notif['id_pengajuan']));
         }

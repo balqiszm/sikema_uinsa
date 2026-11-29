@@ -34,9 +34,16 @@ Peminjaman Ruangan
             'ditolak'   => 'Ditolak',
         ];
         foreach ($tabs as $key => $label):
-            $url = base_url('pengaju/peminjaman' . ($key === 'semua' ? '' : '?status=' . $key));
+            $params = [];
+            if ($key !== 'semua') {
+                $params['status'] = $key;
+            }
+            if ($search !== '') {
+                $params['q'] = $search;
+            }
+            $url = base_url('pengaju/peminjaman') . ($params ? '?' . http_build_query($params) : '');
         ?>
-            <a href="<?= $url ?>" class="filter-tab <?= $statusFilter === $key ? 'active' : '' ?>">
+            <a href="<?= esc($url) ?>" class="filter-tab <?= $statusFilter === $key ? 'active' : '' ?>">
                 <?= esc($label) ?>
             </a>
         <?php endforeach; ?>
@@ -46,6 +53,15 @@ Peminjaman Ruangan
         + Ajukan Peminjaman
     </a>
 </div>
+
+<form action="<?= base_url('pengaju/peminjaman') ?>" method="get" class="search-box" style="width: 100%; margin-bottom: 16px; max-width: 460px;">
+    <span class="search-icon">⌕</span>
+    <input type="search" name="q" value="<?= esc($search) ?>" placeholder="Cari kode, ruangan, atau keperluan..." aria-label="Cari peminjaman">
+    <?php if ($statusFilter !== 'semua'): ?>
+        <input type="hidden" name="status" value="<?= esc($statusFilter) ?>">
+    <?php endif; ?>
+    <button type="submit" class="secondary-button" style="padding: 7px 12px;">Cari</button>
+</form>
 
 <div class="account-table-card">
     <div class="table-heading">

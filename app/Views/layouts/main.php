@@ -72,6 +72,12 @@ $uri = uri_string();
                     <span class="nav-badge"><?= $unreadCount ?></span>
                 <?php endif; ?>
             </a>
+
+            <a href="<?= base_url('pengaju/profil') ?>"
+                class="nav-link <?= str_starts_with($uri, 'pengaju/profil') ? 'active' : '' ?>">
+                <span class="nav-icon">◉</span>
+                <span>Profil Saya</span>
+            </a>
 <?php endif; ?>
 
 <?php if (in_array($roleId, [2, 3, 4], true)): ?>
@@ -124,7 +130,7 @@ $uri = uri_string();
 <?php endif; ?>
         </nav>
 
-        <a href="<?= base_url('logout') ?>" class="logout-link">
+        <a href="<?= base_url('logout') ?>" class="logout-link" data-confirm-logout>
             <span class="nav-icon">⇥</span>
             <span>Keluar</span>
         </a>
@@ -136,7 +142,16 @@ $uri = uri_string();
             <?php if ($roleId === 1): ?>
                 <form action="<?= base_url('pengaju/pengajuan') ?>" method="get" class="search-box">
                     <span class="search-icon">⌕</span>
-                    <input type="text" name="q" value="<?= esc((string) request()->getGet('q')) ?>" placeholder="Cari fitur atau pengajuan di SI-KEMA..." aria-label="Pencarian">
+                    <input type="search" name="q" value="<?= esc((string) request()->getGet('q')) ?>" placeholder="Cari proposal atau peminjaman..." aria-label="Cari pengajuan">
+                </form>
+            <?php elseif (in_array($roleId, [2, 3, 4], true)): ?>
+                <form action="<?= base_url('pemeriksa/tugas') ?>" method="get" class="search-box">
+                    <span class="search-icon">⌕</span>
+                    <input type="search" name="q" value="<?= esc((string) request()->getGet('q')) ?>" placeholder="Cari tugas pemeriksaan..." aria-label="Cari tugas pemeriksaan">
+                    <?php $jenisTugas = (string) request()->getGet('jenis'); ?>
+                    <?php if (in_array($jenisTugas, ['proposal', 'ruangan', 'dana', 'lpj'], true)): ?>
+                        <input type="hidden" name="jenis" value="<?= esc($jenisTugas) ?>">
+                    <?php endif; ?>
                 </form>
             <?php else: ?>
                 <div class="search-box">
@@ -188,7 +203,7 @@ $uri = uri_string();
                 <?= esc(session()->get('nama') ?? 'Pengguna') ?>
                 (<?= esc(session()->get('nama_role') ?? '-') ?>)
             </span>
-            <a href="<?= base_url('logout') ?>" class="nav-link">
+            <a href="<?= base_url('logout') ?>" class="nav-link" data-confirm-logout>
                 Logout
             </a>
         </footer>
@@ -196,6 +211,16 @@ $uri = uri_string();
     </main>
 
 </div>
+
+<script>
+document.querySelectorAll('[data-confirm-logout]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+        if (!window.confirm('Apakah Anda yakin ingin keluar dari SI-KEMA?')) {
+            event.preventDefault();
+        }
+    });
+});
+</script>
 
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Pengaju;
 
+use App\Libraries\PemeriksaWorkflow;
 use App\Models\DokumenPendukungModel;
 use App\Models\PeminjamanRuanganModel;
 use App\Models\PengajuanKegiatanModel;
@@ -23,70 +24,142 @@ class PengajuanController extends BasePengajuController
         }
 
         $statusFilter = strtolower(trim((string) $this->request->getGet('status')));
-        $search       = trim((string) $this->request->getGet('q'));
+        $statusFilter = in_array($statusFilter, ['draft', 'diproses', 'revisi', 'disetujui', 'selesai', 'ditolak'], true)
+            ? $statusFilter
+            : 'semua';
+        $serviceFilter = strtolower(trim((string) $this->request->getGet('layanan')));
+        $serviceFilter = in_array($serviceFilter, ['proposal', 'ruangan'], true) ? $serviceFilter : 'semua';
+        $search = trim((string) $this->request->getGet('q'));
 
-        $db      = \Config\Database::connect();
-        $builder = $db->table('pengajuan_kegiatan')
-            ->select('pengajuan_kegiatan.*, rab.total_anggaran, lpj.status_verifikasi AS lpj_status')
-            ->join('rab', 'rab.id_pengajuan = pengajuan_kegiatan.id_pengajuan', 'left')
-            ->join('lpj', 'lpj.id_pengajuan = pengajuan_kegiatan.id_pengajuan', 'left')
-            ->where('pengajuan_kegiatan.id_organisasi', $pengaju['id_organisasi']);
+        $db = \Config\Database::connect();
+        $items = [];
 
-        if ($search !== '') {
-            $builder->groupStart()
-                ->like('pengajuan_kegiatan.nama_kegiatan', $search)
-                ->orLike('pengajuan_kegiatan.kode_pengajuan', $search)
-                ->groupEnd();
+        if ($serviceFilter !== 'ruangan') {
+            $proposalBuilder = $db->table('pengajuan_kegiatan pk')
+                ->select(
+                    'pk.*, rab.total_anggaran, ' .
+                    '(SELECT l.status_verifikasi FROM lpj l WHERE l.id_pengajuan = pk.id_pengajuan ' .
+                    'ORDER BY l.versi_revisi DESC, l.id_lpj DESC LIMIT 1) AS lpj_status',
+                    false
+                )
+                ->join('rab', 'rab.id_pengajuan = pk.id_pengajuan', 'left')
+                ->where('pk.id_organisasi', (int) $pengaju['id_organisasi']);
+
+            if ($search !== '') {
+                $proposalBuilder->groupStart()
+                    ->like('pk.nama_kegiatan', $search)
+                    ->orLike('pk.kode_pengajuan', $search)
+                    ->groupEnd();
+            }
+
+            foreach ($proposalBuilder
+                ->orderBy('pk.created_at', 'DESC')
+                ->orderBy('pk.id_pengajuan', 'DESC')
+                ->get()
+                ->getResultArray() as $row
+            ) {
+                $id = (int) $row['id_pengajuan'];
+                $status = ($row['status_pengajuan'] === 'Selesai'
+                    || $row['tahap_saat_ini'] === 'Selesai'
+                    || $row['lpj_status'] === 'Disetujui')
+                    ? 'Selesai'
+                    : $row['status_pengajuan'];
+                $resumeUrl = match ($row['tahap_saat_ini']) {
+                    'Langkah 2: Dokumen' => base_url('pengaju/kegiatan/dokumen/' . $id),
+                    'Langkah 3: Ruangan' => base_url('pengaju/kegiatan/ruangan/' . $id),
+                    'Langkah 4: Review & Submit' => base_url('pengaju/kegiatan/review/' . $id),
+                    default => base_url('pengaju/kegiatan/edit/' . $id),
+                };
+                $items[] = [
+                    'type'           => 'proposal',
+                    'id'             => $id,
+                    'reference'      => $row['kode_pengajuan'],
+                    'name'           => $row['nama_kegiatan'],
+                    'date'           => $row['tanggal_kegiatan'],
+                    'sort_date'      => $row['waktu_submit'] ?: $row['created_at'],
+                    'stage'          => $row['tahap_saat_ini'] ?: '-',
+                    'total_anggaran' => $row['total_anggaran'],
+                    'display_status' => $status,
+                    'service_label'  => 'Proposal',
+                    'url'            => $status === 'Draft'
+                        ? $resumeUrl
+                        : ($status === 'Perlu Revisi'
+                            ? base_url('pengaju/kegiatan/revisi/' . $id)
+                            : base_url('pengaju/kegiatan/detail/' . $id)),
+                ];
+            }
         }
 
-        $allRows = $builder
-            ->orderBy('pengajuan_kegiatan.created_at', 'DESC')
-            ->orderBy('pengajuan_kegiatan.id_pengajuan', 'DESC')
-            ->get()
-            ->getResultArray();
+        if ($serviceFilter !== 'proposal') {
+            $roomBuilder = $db->table('peminjaman_ruangan pr')
+                ->select(
+                    'pr.*, r.nama_ruangan, pk.nama_kegiatan, pk.kode_pengajuan, ' .
+                    '(SELECT MAX(rs.waktu) FROM riwayat_status rs WHERE rs.id_peminjaman = pr.id_peminjaman) AS activity_at',
+                    false
+                )
+                ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
+                ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = pr.id_pengajuan', 'left')
+                ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
+                ->where('p.id_organisasi', (int) $pengaju['id_organisasi']);
 
-        // Deduplicate if multiple lpj revisions exist (keep latest) and check linked ruangan
-        $peminjamanRows = $db->table('peminjaman_ruangan')
-            ->select('id_pengajuan, status_peminjaman')
-            ->where('id_pengaju', $pengaju['id_pengguna'])
-            ->where('id_pengajuan IS NOT NULL', null, false)
-            ->get()
-            ->getResultArray();
+            if ($search !== '') {
+                $roomBuilder->groupStart()
+                    ->like('pr.kode_peminjaman', $search)
+                    ->orLike('pr.keperluan', $search)
+                    ->orLike('r.nama_ruangan', $search)
+                    ->orLike('pk.nama_kegiatan', $search)
+                    ->orLike('pk.kode_pengajuan', $search)
+                    ->groupEnd();
+            }
 
-        $hasRuangan = [];
-        foreach ($peminjamanRows as $pr) {
-            $hasRuangan[(int) $pr['id_pengajuan']] = true;
+            foreach ($roomBuilder
+                ->orderBy('pr.id_peminjaman', 'DESC')
+                ->get()
+                ->getResultArray() as $row
+            ) {
+                $id = (int) $row['id_peminjaman'];
+                $items[] = [
+                    'type'           => 'ruangan',
+                    'id'             => $id,
+                    'reference'      => $row['kode_peminjaman'],
+                    'name'           => $row['nama_kegiatan'] ?: $row['keperluan'],
+                    'date'           => $row['tanggal_pinjam'],
+                    'stage'          => in_array($row['status_peminjaman'], ['Diajukan', 'Diproses', 'Perlu Revisi'], true)
+                        ? 'Fakultas/Akademik'
+                        : '-',
+                    'total_anggaran' => null,
+                    'display_status' => $row['status_peminjaman'],
+                    'service_label'  => 'Peminjaman Ruangan',
+                    'url'            => $row['status_peminjaman'] === 'Perlu Revisi'
+                        ? base_url('pengaju/peminjaman/revisi/' . $id)
+                        : base_url('pengaju/peminjaman/detail/' . $id),
+                    'sort_date'      => $row['activity_at'] ?: $row['tanggal_pinjam'],
+                ];
+            }
         }
 
-        $pengajuanMap = [];
-        foreach ($allRows as $row) {
-            $id = (int) $row['id_pengajuan'];
-            $isSelesai = ($row['status_pengajuan'] === 'Selesai')
-                || ($row['tahap_saat_ini'] === 'Selesai')
-                || ($row['lpj_status'] === 'Disetujui');
-
-            $displayStatus = $isSelesai ? 'Selesai' : $row['status_pengajuan'];
-            $row['display_status'] = $displayStatus;
-            $row['layanan_label']  = isset($hasRuangan[$id]) ? 'Proposal + Ruangan' : 'Proposal';
-            $pengajuanMap[$id]     = $row;
-        }
-
-        $filtered = array_values(array_filter($pengajuanMap, static function (array $row) use ($statusFilter): bool {
-            $st = $row['display_status'];
+        $filtered = array_values(array_filter($items, static function (array $item) use ($statusFilter): bool {
+            $status = $item['display_status'];
             return match ($statusFilter) {
-                'draft'     => $st === 'Draft',
-                'diproses'  => in_array($st, ['Diajukan', 'Diproses'], true),
-                'revisi'    => $st === 'Perlu Revisi',
-                'disetujui' => $st === 'Disetujui',
-                'selesai'   => $st === 'Selesai',
+                'draft'     => $item['type'] === 'proposal' && $status === 'Draft',
+                'diproses'  => in_array($status, ['Diajukan', 'Diproses'], true),
+                'revisi'    => $status === 'Perlu Revisi',
+                'disetujui' => $status === 'Disetujui',
+                'selesai'   => $status === 'Selesai',
+                'ditolak'   => in_array($status, ['Ditolak', 'Dibatalkan'], true),
                 default     => true,
             };
         }));
+        usort($filtered, static fn (array $a, array $b): int => strcmp(
+            (string) ($b['sort_date'] ?? $b['date']),
+            (string) ($a['sort_date'] ?? $a['date'])
+        ));
 
         return view('pengaju/pengajuan_index', [
             'pengaju'      => $pengaju,
             'pengajuan'    => $filtered,
-            'statusFilter' => $statusFilter ?: 'semua',
+            'statusFilter' => $statusFilter,
+            'serviceFilter' => $serviceFilter,
             'search'       => $search,
         ]);
     }
@@ -184,17 +257,12 @@ class PengajuanController extends BasePengajuController
         if ($action === 'lanjut') {
             $rules['lokasi_kegiatan']  = 'required|max_length[200]';
             $rules['deskripsi_konsep'] = 'required';
-            $rules['susunan_acara']    = 'required';
-
             $messages['lokasi_kegiatan'] = [
                 'required'   => 'Lokasi kegiatan wajib diisi untuk melanjutkan.',
                 'max_length' => 'Lokasi kegiatan maksimal 200 karakter.',
             ];
             $messages['deskripsi_konsep'] = [
                 'required' => 'Deskripsi/konsep kegiatan wajib diisi untuk melanjutkan.',
-            ];
-            $messages['susunan_acara'] = [
-                'required' => 'Susunan acara wajib diisi untuk melanjutkan.',
             ];
         }
 
@@ -237,7 +305,6 @@ class PengajuanController extends BasePengajuController
             'tanggal_kegiatan' => $this->request->getPost('tanggal_kegiatan'),
             'lokasi_kegiatan'  => trim((string) $this->request->getPost('lokasi_kegiatan')),
             'deskripsi_konsep' => trim((string) $this->request->getPost('deskripsi_konsep')),
-            'susunan_acara'    => trim((string) $this->request->getPost('susunan_acara')),
             'jenis_layanan'    => 'Proposal Kegiatan',
             'status_pengajuan' => 'Draft',
             'tahap_saat_ini'   => $tahap,
@@ -289,7 +356,7 @@ class PengajuanController extends BasePengajuController
                 ->with('success', 'Langkah 1 berhasil disimpan. Silakan unggah dokumen proposal.');
         }
 
-        return redirect()->to(base_url('pengaju/kegiatan/edit/' . $idPengajuan))
+        return redirect()->to(base_url('pengaju/pengajuan?status=draft'))
             ->with('success', 'Draft pengajuan kegiatan berhasil disimpan.');
     }
 
@@ -406,7 +473,8 @@ class PengajuanController extends BasePengajuController
                 ->with('success', 'Dokumen berhasil disimpan. Lanjutkan ke Langkah 3: Ruangan (opsional).');
         }
 
-        return redirect()->to(base_url('pengaju/kegiatan/dokumen/' . $id))
+        $pengajuanModel->update($id, ['tahap_saat_ini' => 'Langkah 2: Dokumen']);
+        return redirect()->to(base_url('pengaju/pengajuan?status=draft'))
             ->with('success', 'Draft dokumen berhasil disimpan.');
     }
 
@@ -623,7 +691,8 @@ class PengajuanController extends BasePengajuController
             return redirect()->to(base_url('pengaju/kegiatan/review/' . $id));
         }
 
-        return redirect()->to(base_url('pengaju/kegiatan/ruangan/' . $id))
+        $pengajuanModel->update($id, ['tahap_saat_ini' => 'Langkah 3: Ruangan']);
+        return redirect()->to(base_url('pengaju/pengajuan?status=draft'))
             ->with('success', 'Draft informasi ruangan berhasil disimpan.');
     }
 
@@ -701,8 +770,8 @@ class PengajuanController extends BasePengajuController
         if (empty($pengajuan['nama_kegiatan']) || empty($pengajuan['tanggal_kegiatan']) || empty($pengajuan['lokasi_kegiatan'])) {
             $errors[] = 'Informasi kegiatan (nama, tanggal, lokasi) belum lengkap.';
         }
-        if (empty($pengajuan['deskripsi_konsep']) || empty($pengajuan['susunan_acara'])) {
-            $errors[] = 'Deskripsi/konsep dan susunan acara wajib diisi.';
+        if (empty($pengajuan['deskripsi_konsep'])) {
+            $errors[] = 'Deskripsi/konsep kegiatan wajib diisi.';
         }
         if (!$rab || (float) $rab['total_anggaran'] <= 0) {
             $errors[] = 'Rincian RAB harus diisi dengan total lebih dari Rp 0.';
@@ -902,7 +971,6 @@ class PengajuanController extends BasePengajuController
             'tanggal_kegiatan' => 'required|valid_date[Y-m-d]',
             'lokasi_kegiatan'  => 'required|max_length[200]',
             'deskripsi_konsep' => 'required',
-            'susunan_acara'    => 'required',
         ];
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
@@ -975,7 +1043,6 @@ class PengajuanController extends BasePengajuController
             'tanggal_kegiatan' => $this->request->getPost('tanggal_kegiatan'),
             'lokasi_kegiatan'  => trim((string) $this->request->getPost('lokasi_kegiatan')),
             'deskripsi_konsep' => trim((string) $this->request->getPost('deskripsi_konsep')),
-            'susunan_acara'    => trim((string) $this->request->getPost('susunan_acara')),
         ];
 
         // Tentukan pemeriksa yang meminta revisi terakhir (BR-05)
@@ -992,7 +1059,7 @@ class PengajuanController extends BasePengajuController
 
         $fallbackExaminer = $this->getInitialProposalExaminer($pengaju);
         $targetRoleId     = $lastRevisi ? (int) $lastRevisi['id_role'] : $fallbackExaminer['role_id'];
-        $targetTahap      = $lastRevisi ? (string) $lastRevisi['nama_role'] : $fallbackExaminer['tahap'];
+        $targetTahap      = PemeriksaWorkflow::stageForRole($targetRoleId) ?? $fallbackExaminer['tahap'];
 
         if ($action === 'ajukan') {
             $updatePengajuan['status_pengajuan'] = 'Diajukan';
@@ -1052,7 +1119,7 @@ class PengajuanController extends BasePengajuController
             ]);
         }
 
-        return redirect()->to(base_url('pengaju/kegiatan/revisi/' . $id))
+        return redirect()->to(base_url('pengaju/pengajuan?status=revisi'))
             ->with('success', 'Draft revisi berhasil disimpan.');
     }
 
@@ -1162,9 +1229,13 @@ class PengajuanController extends BasePengajuController
             return redirect()->back()->with('error', 'Berkas tidak ditemukan atau akses ditolak.');
         }
 
-        $fullPath = WRITEPATH . ltrim($relativePath, '/');
-        if (!is_file($fullPath)) {
-            return redirect()->back()->with('error', 'File fisik berkas belum tersedia di server.');
+        $uploadRoot = realpath(WRITEPATH . 'uploads');
+        $fullPath = realpath(WRITEPATH . ltrim($relativePath, '/\\'));
+        $prefix = $uploadRoot ? $uploadRoot . DIRECTORY_SEPARATOR : '';
+        if (!$uploadRoot || !$fullPath || !is_file($fullPath)
+            || strncasecmp($fullPath, $prefix, strlen($prefix)) !== 0
+        ) {
+            return redirect()->back()->with('error', 'File fisik berkas belum tersedia atau akses ditolak.');
         }
 
         return $this->response->download($fullPath, null)->setFileName($downloadName);
@@ -1196,7 +1267,9 @@ class PengajuanController extends BasePengajuController
             }
 
             if ($uraian === '') {
-                $rabErrors[] = 'Uraian item RAB baris ke-' . ($i + 1) . ' wajib diisi.';
+                if ($requireNonEmpty) {
+                    $rabErrors[] = 'Uraian item RAB baris ke-' . ($i + 1) . ' wajib diisi.';
+                }
                 continue;
             }
 

@@ -167,15 +167,6 @@ if (is_array($oldUraian)) {
             ><?= esc(old('deskripsi_konsep', $pengajuan['deskripsi_konsep'] ?? '')) ?></textarea>
         </div>
 
-        <div class="form-group">
-            <label for="susunan_acara">Susunan Acara <span class="required-mark">*</span></label>
-            <textarea
-                id="susunan_acara"
-                name="susunan_acara"
-                placeholder="Contoh:&#10;08.00 - 08.30 : Registrasi Peserta&#10;08.30 - 09.00 : Pembukaan"
-            ><?= esc(old('susunan_acara', $pengajuan['susunan_acara'] ?? '')) ?></textarea>
-        </div>
-
         <!-- Rincian RAB Dinamis -->
         <div class="rab-section">
             <div class="rab-header">

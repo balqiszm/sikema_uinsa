@@ -18,33 +18,47 @@ class PeminjamanController extends BasePengajuController
         }
 
         $statusFilter = strtolower(trim((string) $this->request->getGet('status')));
+        $statusFilter = in_array($statusFilter, ['dicek', 'revisi', 'disetujui', 'ditolak'], true)
+            ? $statusFilter
+            : 'semua';
+        $search = trim((string) $this->request->getGet('q'));
         $db           = \Config\Database::connect();
 
-        $rows = $db->table('peminjaman_ruangan pr')
+        $builder = $db->table('peminjaman_ruangan pr')
             ->select('pr.*, r.nama_ruangan, r.gedung_lokasi, pk.nama_kegiatan, pk.kode_pengajuan')
             ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
             ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = pr.id_pengajuan', 'left')
             ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
-            ->where('p.id_organisasi', $pengaju['id_organisasi'])
+            ->where('p.id_organisasi', $pengaju['id_organisasi']);
+
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('pr.kode_peminjaman', $search)
+                ->orLike('pr.keperluan', $search)
+                ->orLike('r.nama_ruangan', $search)
+                ->orLike('pk.nama_kegiatan', $search)
+                ->orLike('pk.kode_pengajuan', $search)
+                ->groupEnd();
+        }
+        if ($statusFilter === 'dicek') {
+            $builder->whereIn('pr.status_peminjaman', ['Diajukan', 'Diproses']);
+        } elseif ($statusFilter === 'revisi') {
+            $builder->where('pr.status_peminjaman', 'Perlu Revisi');
+        } elseif ($statusFilter === 'disetujui') {
+            $builder->where('pr.status_peminjaman', 'Disetujui');
+        } elseif ($statusFilter === 'ditolak') {
+            $builder->whereIn('pr.status_peminjaman', ['Ditolak', 'Dibatalkan']);
+        }
+        $rows = $builder
             ->orderBy('pr.id_peminjaman', 'DESC')
             ->get()
             ->getResultArray();
 
-        $filtered = array_values(array_filter($rows, static function (array $row) use ($statusFilter): bool {
-            $st = $row['status_peminjaman'];
-            return match ($statusFilter) {
-                'dicek'     => in_array($st, ['Diajukan', 'Diproses'], true),
-                'revisi'    => $st === 'Perlu Revisi',
-                'disetujui' => $st === 'Disetujui',
-                'ditolak'   => in_array($st, ['Ditolak', 'Dibatalkan'], true),
-                default     => true,
-            };
-        }));
-
         return view('pengaju/peminjaman/index', [
             'pengaju'      => $pengaju,
-            'peminjaman'   => $filtered,
-            'statusFilter' => $statusFilter ?: 'semua',
+            'peminjaman'   => $rows,
+            'statusFilter' => $statusFilter,
+            'search'       => $search,
         ]);
     }
 

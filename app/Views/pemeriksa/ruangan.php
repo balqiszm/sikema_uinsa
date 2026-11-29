@@ -43,8 +43,10 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
             <dt>Ketersediaan</dt><dd><?= esc($peminjaman['status_ketersediaan']) ?></dd>
             <dt>Kegiatan Terkait</dt>
             <dd>
-                <?php if (!empty($peminjaman['id_pengajuan']) && !empty($peminjaman['nama_kegiatan'])): ?>
+                <?php if ($canViewProposal && !empty($peminjaman['nama_kegiatan'])): ?>
                     <a href="<?= base_url('pemeriksa/proposal/' . (int) $peminjaman['id_pengajuan']) ?>"><?= esc($peminjaman['nama_kegiatan']) ?></a>
+                <?php elseif (!empty($peminjaman['nama_kegiatan'])): ?>
+                    <?= esc($peminjaman['nama_kegiatan']) ?>
                 <?php else: ?>
                     Tidak ada proposal terkait
                 <?php endif; ?>
@@ -52,8 +54,12 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
         </dl>
     </section>
     <section class="detail-card">
-        <h3>Pemeriksaan Jadwal</h3>
-        <p class="review-copy">Pastikan tanggal, waktu, kapasitas, dan ketersediaan ruangan sesuai sebelum menyetujui permohonan.</p>
+        <h3><?= $canReview ? 'Pemeriksaan Jadwal' : 'Informasi Jadwal' ?></h3>
+        <p class="review-copy">
+            <?= $canReview
+                ? 'Pastikan tanggal, waktu, kapasitas, dan ketersediaan ruangan sesuai sebelum menyetujui permohonan.'
+                : 'Informasi jadwal dan riwayat permohonan ruangan.' ?>
+        </p>
         <?php if ($peminjaman['status_peminjaman'] === 'Disetujui'): ?>
             <div class="alert-success">Permohonan ini telah disetujui.</div>
         <?php endif; ?>

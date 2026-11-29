@@ -27,16 +27,24 @@ LPJ Kegiatan
     <div class="filter-tabs" style="margin-bottom: 0;">
         <?php
         $tabs = [
-            'semua'     => 'Semua',
-            'belum'     => 'Menunggu LPJ',
-            'revisi'    => 'Perlu Revisi',
-            'disetujui' => 'Disetujui',
-            'selesai'   => 'Selesai',
+            'semua'    => 'Semua',
+            'belum'    => 'Menunggu LPJ',
+            'diproses' => 'Dalam Pemeriksaan',
+            'revisi'   => 'Perlu Revisi',
+            'selesai'  => 'Disetujui / Selesai',
+            'ditolak'  => 'Ditolak',
         ];
         foreach ($tabs as $key => $label):
-            $url = base_url('pengaju/lpj' . ($key === 'semua' ? '' : '?status=' . $key));
+            $params = [];
+            if ($key !== 'semua') {
+                $params['status'] = $key;
+            }
+            if ($search !== '') {
+                $params['q'] = $search;
+            }
+            $url = base_url('pengaju/lpj') . ($params ? '?' . http_build_query($params) : '');
         ?>
-            <a href="<?= $url ?>" class="filter-tab <?= $statusFilter === $key ? 'active' : '' ?>">
+            <a href="<?= esc($url) ?>" class="filter-tab <?= $statusFilter === $key ? 'active' : '' ?>">
                 <?= esc($label) ?>
             </a>
         <?php endforeach; ?>
@@ -46,6 +54,15 @@ LPJ Kegiatan
         ↓ Unduh Template LPJ
     </a>
 </div>
+
+<form action="<?= base_url('pengaju/lpj') ?>" method="get" class="search-box" style="width: 100%; margin-bottom: 16px; max-width: 460px;">
+    <span class="search-icon">⌕</span>
+    <input type="search" name="q" value="<?= esc($search) ?>" placeholder="Cari nama atau kode kegiatan..." aria-label="Cari LPJ">
+    <?php if ($statusFilter !== 'semua'): ?>
+        <input type="hidden" name="status" value="<?= esc($statusFilter) ?>">
+    <?php endif; ?>
+    <button type="submit" class="secondary-button" style="padding: 7px 12px;">Cari</button>
+</form>
 
 <div class="account-table-card">
     <div class="table-heading">
@@ -83,6 +100,7 @@ LPJ Kegiatan
                             'Disetujui'    => 'disetujui',
                             'Perlu Revisi' => 'revisi',
                             'Menunggu LPJ' => 'draft',
+                            'Ditolak'      => 'ditolak',
                             default        => 'diproses',
                         };
                         ?>

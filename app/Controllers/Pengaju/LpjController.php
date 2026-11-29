@@ -19,14 +19,28 @@ class LpjController extends BasePengajuController
         }
 
         $statusFilter = strtolower(trim((string) $this->request->getGet('status')));
+        if ($statusFilter === 'disetujui') {
+            $statusFilter = 'selesai';
+        }
+        $statusFilter = in_array($statusFilter, ['belum', 'diproses', 'revisi', 'selesai', 'ditolak'], true)
+            ? $statusFilter
+            : 'semua';
+        $search = trim((string) $this->request->getGet('q'));
         $db           = \Config\Database::connect();
         $verifikator  = $this->getLpjExaminer($pengaju);
 
         // Kegiatan yang sudah disetujui (memenuhi syarat untuk melihat/mengunggah LPJ)
-        $kegiatanRows = $db->table('pengajuan_kegiatan pk')
+        $kegiatanBuilder = $db->table('pengajuan_kegiatan pk')
             ->select('pk.*')
             ->where('pk.id_organisasi', $pengaju['id_organisasi'])
-            ->whereIn('pk.status_pengajuan', ['Disetujui', 'Selesai'])
+            ->whereIn('pk.status_pengajuan', ['Disetujui', 'Selesai']);
+        if ($search !== '') {
+            $kegiatanBuilder->groupStart()
+                ->like('pk.nama_kegiatan', $search)
+                ->orLike('pk.kode_pengajuan', $search)
+                ->groupEnd();
+        }
+        $kegiatanRows = $kegiatanBuilder
             ->orderBy('pk.id_pengajuan', 'DESC')
             ->get()
             ->getResultArray();
@@ -98,7 +112,10 @@ class LpjController extends BasePengajuController
                 $filterKey     = 'revisi';
             } elseif ($lpj['status_verifikasi'] === 'Disetujui') {
                 $displayStatus = 'Disetujui';
-                $filterKey     = 'disetujui';
+                $filterKey     = 'selesai';
+            } elseif ($lpj['status_verifikasi'] === 'Ditolak') {
+                $displayStatus = 'Ditolak';
+                $filterKey     = 'ditolak';
             } else {
                 $displayStatus = $lpj['status_verifikasi'];
                 $filterKey     = 'diproses';
@@ -117,8 +134,9 @@ class LpjController extends BasePengajuController
             return match ($statusFilter) {
                 'belum'     => $it['filter_key'] === 'belum',
                 'revisi'    => $it['filter_key'] === 'revisi',
-                'disetujui' => $it['filter_key'] === 'disetujui',
-                'selesai'   => $it['filter_key'] === 'disetujui' || ($it['pengajuan']['tahap_saat_ini'] === 'Selesai'),
+                'diproses'  => $it['filter_key'] === 'diproses',
+                'selesai'   => $it['filter_key'] === 'selesai',
+                'ditolak'   => $it['filter_key'] === 'ditolak',
                 default     => true,
             };
         }));
@@ -126,7 +144,8 @@ class LpjController extends BasePengajuController
         return view('pengaju/lpj/index', [
             'pengaju'      => $pengaju,
             'items'        => $filtered,
-            'statusFilter' => $statusFilter ?: 'semua',
+            'statusFilter' => $statusFilter,
+            'search'       => $search,
         ]);
     }
 

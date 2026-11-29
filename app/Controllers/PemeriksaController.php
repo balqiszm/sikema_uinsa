@@ -47,8 +47,9 @@ class PemeriksaController extends BaseController
     public function tugas()
     {
         $type = strtolower(trim((string) $this->request->getGet('jenis')));
+        $type = in_array($type, ['proposal', 'ruangan', 'dana', 'lpj'], true) ? $type : '';
         $term = trim((string) $this->request->getGet('q'));
-        $tasks = $this->getPendingTasks(in_array($type, ['proposal', 'ruangan', 'dana', 'lpj'], true) ? $type : '');
+        $tasks = $this->getPendingTasks($type);
 
         if ($term !== '') {
             $tasks = array_values(array_filter($tasks, static function (array $task) use ($term): bool {
@@ -216,7 +217,12 @@ class PemeriksaController extends BaseController
     public function ruangan(int $id)
     {
         $peminjaman = $this->getRoom($id);
-        if (!$peminjaman || (int) session()->get('id_role') !== 3) {
+        $roleId = (int) session()->get('id_role');
+        $canViewLinkedRoom = $peminjaman
+            && !empty($peminjaman['jenis_organisasi'])
+            && !empty($peminjaman['id_pengajuan'])
+            && PemeriksaWorkflow::canViewProposal($roleId, (string) $peminjaman['jenis_organisasi']);
+        if (!$peminjaman || ($roleId !== 3 && !$canViewLinkedRoom)) {
             return redirect()->to(base_url('pemeriksa/tugas'))
                 ->with('error', 'Permohonan ruangan tidak ditemukan atau berada di luar kewenangan Anda.');
         }
@@ -248,8 +254,10 @@ class PemeriksaController extends BaseController
             'peminjaman' => $peminjaman,
             'decisions'  => $decisions,
             'history'    => $history,
-            'canReview'  => in_array($peminjaman['status_peminjaman'], ['Diajukan', 'Diproses'], true),
-            'canIssue'   => $peminjaman['status_peminjaman'] === 'Disetujui' && !$nodin,
+            'canReview'  => $roleId === 3 && in_array($peminjaman['status_peminjaman'], ['Diajukan', 'Diproses'], true),
+            'canIssue'   => $roleId === 3 && $peminjaman['status_peminjaman'] === 'Disetujui' && !$nodin,
+            'canViewProposal' => !empty($peminjaman['id_pengajuan'])
+                && PemeriksaWorkflow::canViewProposal($roleId, (string) $peminjaman['jenis_organisasi']),
             'nodin'      => $nodin,
         ]);
     }
@@ -500,11 +508,13 @@ class PemeriksaController extends BaseController
                 ->select(
                     'ns.file_dokumen, ns.nomor_dokumen, pk.id_organisasi AS proposal_org, ' .
                     'op.jenis_organisasi AS proposal_type, om.jenis_organisasi AS room_type, ' .
-                    'pm.id_peminjaman AS linked_room'
+                    'pm.id_peminjaman AS linked_room, opr.jenis_organisasi AS room_proposal_type'
                 )
                 ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = ns.id_pengajuan', 'left')
                 ->join('organisasi op', 'op.id_organisasi = pk.id_organisasi', 'left')
                 ->join('peminjaman_ruangan pm', 'pm.id_peminjaman = ns.id_peminjaman', 'left')
+                ->join('pengajuan_kegiatan pkr', 'pkr.id_pengajuan = pm.id_pengajuan', 'left')
+                ->join('organisasi opr', 'opr.id_organisasi = pkr.id_organisasi', 'left')
                 ->join('pengguna pu', 'pu.id_pengguna = pm.id_pengaju', 'left')
                 ->join('organisasi om', 'om.id_organisasi = pu.id_organisasi', 'left')
                 ->where('ns.id_dokumen_admin', $id)
@@ -513,6 +523,9 @@ class PemeriksaController extends BaseController
             $canView = $row && (
                 (!empty($row['proposal_type']) && PemeriksaWorkflow::canViewProposal($roleId, $row['proposal_type']))
                 || (!empty($row['linked_room']) && $roleId === 3)
+                || (!empty($row['linked_room'])
+                    && !empty($row['room_proposal_type'])
+                    && PemeriksaWorkflow::canViewProposal($roleId, $row['room_proposal_type']))
             );
             if ($canView) {
                 $relativePath = $row['file_dokumen'];
@@ -1102,7 +1115,7 @@ class PemeriksaController extends BaseController
             ->table('peminjaman_ruangan pm')
             ->select(
                 'pm.*, r.nama_ruangan, r.gedung_lokasi, r.kapasitas, ' .
-                'p.nama AS nama_pengaju, p.id_organisasi, o.nama_organisasi, ' .
+                'p.nama AS nama_pengaju, p.id_organisasi, o.nama_organisasi, o.jenis_organisasi, ' .
                 'pk.nama_kegiatan, pk.kode_pengajuan'
             )
             ->join('ruangan r', 'r.id_ruangan = pm.id_ruangan', 'left')

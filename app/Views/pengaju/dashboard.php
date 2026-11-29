@@ -30,23 +30,40 @@ Beranda Pengaju
 
 <div class="stats-grid">
     <div class="stat-card">
-        <strong class="stat-number"><?= (int) ($stats['total'] ?? 0) ?></strong>
-        <span>Pengajuan Saya</span>
+        <strong class="stat-number"><?= (int) ($stats['proposal'] ?? 0) ?></strong>
+        <span>Proposal</span>
     </div>
-
     <div class="stat-card">
-        <strong class="stat-number"><?= (int) ($stats['disetujui'] ?? 0) ?></strong>
-        <span>Disetujui</span>
+        <strong class="stat-number"><?= (int) ($stats['ruangan'] ?? 0) ?></strong>
+        <span>Peminjaman Ruangan</span>
     </div>
-
+    <div class="stat-card">
+        <strong class="stat-number"><?= (int) ($stats['draft'] ?? 0) ?></strong>
+        <span>Draft Proposal</span>
+    </div>
     <div class="stat-card">
         <strong class="stat-number blue"><?= (int) ($stats['dalam_proses'] ?? 0) ?></strong>
-        <span>Dalam Proses</span>
+        <span>Menunggu Pemeriksaan</span>
     </div>
-
     <div class="stat-card">
         <strong class="stat-number orange"><?= (int) ($stats['perlu_revisi'] ?? 0) ?></strong>
         <span>Perlu Revisi</span>
+    </div>
+    <div class="stat-card">
+        <strong class="stat-number"><?= (int) ($stats['disetujui'] ?? 0) ?></strong>
+        <span>Disetujui / Selesai</span>
+    </div>
+    <div class="stat-card">
+        <strong class="stat-number orange"><?= (int) ($stats['ditolak'] ?? 0) ?></strong>
+        <span>Ditolak / Dibatalkan</span>
+    </div>
+    <div class="stat-card">
+        <strong class="stat-number blue"><?= (int) ($stats['lpj_diproses'] ?? 0) ?></strong>
+        <span>LPJ Menunggu Pemeriksaan</span>
+    </div>
+    <div class="stat-card">
+        <strong class="stat-number orange"><?= (int) ($stats['lpj_revisi'] ?? 0) ?></strong>
+        <span>LPJ Perlu Revisi</span>
     </div>
 </div>
 
@@ -96,15 +113,16 @@ Beranda Pengaju
                     <th>Kegiatan</th>
                     <th>Layanan</th>
                     <th>Pemeriksa</th>
+                    <th>Diperbarui</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($recentItems)): ?>
                     <tr>
-                        <td colspan="4" style="text-align: center; color: #7b8798; padding: 26px;">
+                        <td colspan="5" style="text-align: center; color: #7b8798; padding: 26px;">
                             <strong>Belum ada pengajuan</strong><br>
-                            <small>Mulai dari 1. Peminjaman Ruangan, lalu 2. Proposal Kegiatan.</small>
+                            <small>Pilih salah satu layanan di atas untuk membuat pengajuan pertama.</small>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -116,7 +134,7 @@ Beranda Pengaju
                             'Perlu Revisi' => 'revisi',
                             'Disetujui'    => 'disetujui',
                             'Selesai'      => 'selesai',
-                            'Ditolak'      => 'ditolak',
+                            'Ditolak', 'Dibatalkan' => 'ditolak',
                             default        => 'diproses',
                         };
                         ?>
@@ -128,6 +146,7 @@ Beranda Pengaju
                             </td>
                             <td><?= esc($row['layanan']) ?></td>
                             <td><?= esc($row['pemeriksa']) ?></td>
+                            <td><?= !empty($row['sort_date']) ? esc(date('d M Y', strtotime((string) $row['sort_date']))) : '-' ?></td>
                             <td>
                                 <span class="status-badge <?= $badgeClass ?>">
                                     <?= esc($st) ?>

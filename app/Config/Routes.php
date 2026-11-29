@@ -198,6 +198,8 @@ $routes->get('pengaju/lpj/selesai/(:num)', 'Pengaju\LpjController::selesai/$1', 
 // ==============================
 $routes->get('pengaju/notifikasi', 'Pengaju\NotifikasiController::index', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/notifikasi/buka/(:num)', 'Pengaju\NotifikasiController::buka/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/profil', 'Pengaju\ProfilController::index', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/profil', 'Pengaju\ProfilController::update', ['filter' => ['auth', 'role:1']]);
 
 // ==============================
 // PEMERIKSA - PROPOSAL, RUANGAN, DANA & RIWAYAT
@@ -212,7 +214,7 @@ $routes->get('pemeriksa/proposal/(:num)', 'PemeriksaController::proposal/$1', ['
 $routes->post('pemeriksa/proposal/(:num)/keputusan', 'PemeriksaController::putusanProposal/$1', ['filter' => ['auth', 'role:2,3,4']]);
 $routes->post('pemeriksa/proposal/(:num)/terbitkan-sk', 'PemeriksaController::terbitkanSkProposal/$1', ['filter' => ['auth', 'role:4']]);
 
-$routes->get('pemeriksa/ruangan/(:num)', 'PemeriksaController::ruangan/$1', ['filter' => ['auth', 'role:3']]);
+$routes->get('pemeriksa/ruangan/(:num)', 'PemeriksaController::ruangan/$1', ['filter' => ['auth', 'role:2,3,4']]);
 $routes->post('pemeriksa/ruangan/(:num)/keputusan', 'PemeriksaController::putusanRuangan/$1', ['filter' => ['auth', 'role:3']]);
 $routes->post('pemeriksa/ruangan/(:num)/terbitkan-nota-dinas', 'PemeriksaController::terbitkanNotaDinas/$1', ['filter' => ['auth', 'role:3']]);
 

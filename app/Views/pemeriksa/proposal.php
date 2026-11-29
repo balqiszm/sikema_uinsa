@@ -50,8 +50,6 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
         <div class="review-copy">
             <h4>Deskripsi / Konsep</h4>
             <p><?= nl2br(esc($pengajuan['deskripsi_konsep'] ?: 'Belum diisi.')) ?></p>
-            <h4>Susunan Acara</h4>
-            <p><?= nl2br(esc($pengajuan['susunan_acara'] ?: 'Belum diisi.')) ?></p>
         </div>
         <div class="review-files">
             <h4>Proposal dan Dokumen Pendukung</h4>
