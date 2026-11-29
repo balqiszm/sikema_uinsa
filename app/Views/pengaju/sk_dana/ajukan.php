@@ -58,7 +58,7 @@ Ajukan Dana Kegiatan
 
             <div class="form-group">
                 <label class="form-label" for="nominal">Nominal Dana Diajukan (Rp)</label>
-                <input type="number" id="nominal" name="nominal" class="form-input" min="1" step="1000" value="<?= (int) ($rab['total_anggaran'] ?? 0) ?>" required>
+                <input type="number" id="nominal" name="nominal" class="form-input" min="1" step="1" value="<?= (int) ($rab['total_anggaran'] ?? 0) ?>" required>
             </div>
 
             <div class="info-banner" style="margin-bottom: 16px;">

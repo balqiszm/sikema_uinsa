@@ -23,6 +23,16 @@ Status SK, Dana &amp; Pelaksanaan
     </div>
 <?php endif; ?>
 
+<?php if ($dana && $dana['status_pemeriksaan'] === 'Perlu Revisi'): ?>
+    <div class="warning-banner">
+        <div>
+            <strong>Pengajuan Dana Perlu Revisi</strong>
+            <p style="margin-top: 4px;"><?= esc($latestDecision['catatan_revisi'] ?? 'Periksa kembali nominal dan catatan pemeriksa.') ?></p>
+        </div>
+        <a href="<?= base_url('pengaju/sk-dana/revisi/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button">Perbaiki &amp; Ajukan Kembali</a>
+    </div>
+<?php endif; ?>
+
 <div class="detail-grid-2">
     <div class="detail-card">
         <h3>Status Pengajuan Dana (RAB)</h3>
@@ -47,6 +57,10 @@ Status SK, Dana &amp; Pelaksanaan
                         <?= esc($dana['status_pencairan']) ?>
                     </span>
                 </dd>
+                <?php if ($latestDecision): ?>
+                    <dt>Catatan Pemeriksa</dt>
+                    <dd><?= esc($latestDecision['catatan_revisi'] ?: 'Tidak ada catatan.') ?></dd>
+                <?php endif; ?>
             </dl>
         <?php else: ?>
             <p style="font-size: 10px; color: var(--text-muted); margin-bottom: 12px;">

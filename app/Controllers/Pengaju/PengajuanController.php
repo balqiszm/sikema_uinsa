@@ -317,7 +317,7 @@ class PengajuanController extends BasePengajuController
         $db           = \Config\Database::connect();
         $proposal     = $db->table('proposal')->where('id_pengajuan', $id)->orderBy('versi_revisi', 'DESC')->get()->getRowArray();
         $pendukung    = $db->table('dokumen_pendukung')->where('id_pengajuan', $id)->where('id_lpj IS NULL', null, false)->orderBy('tanggal_unggah', 'DESC')->get()->getResultArray();
-        $nodinRuangan = $this->getRelatedNodinRuangan($id, (int) $pengaju['id_organisasi']);
+        $nodinRuangan = $this->getRelatedNodinRuangan($id);
 
         return view('pengaju/dokumen', [
             'pengaju'      => $pengaju,
@@ -515,6 +515,9 @@ class PengajuanController extends BasePengajuController
         $action         = $this->request->getPost('submit_action') === 'lanjut' ? 'lanjut' : 'draft';
         $mode           = (string) $this->request->getPost('mode_ruangan'); // 'skip', 'existing', 'new'
         $peminjamanModel = new PeminjamanRuanganModel();
+        if (!in_array($mode, ['skip', 'existing', 'new'], true)) {
+            return redirect()->back()->withInput()->with('errors', ['Pilihan peminjaman ruangan tidak valid.']);
+        }
 
         if ($mode === 'existing') {
             $idPeminjaman = (int) $this->request->getPost('existing_id_peminjaman');
@@ -531,6 +534,13 @@ class PengajuanController extends BasePengajuController
 
             if (!$row || (int) $row['id_organisasi'] !== (int) $pengaju['id_organisasi']) {
                 return redirect()->back()->with('errors', ['Data peminjaman ruangan tidak ditemukan.']);
+            }
+            if ($row['id_pengajuan'] !== null && (int) $row['id_pengajuan'] !== $id) {
+                return redirect()->back()->with('errors', ['Peminjaman ruangan tersebut sudah terhubung ke pengajuan lain.']);
+            }
+            $alreadyLinked = $peminjamanModel->where('id_pengajuan', $id)->first();
+            if ($alreadyLinked && (int) $alreadyLinked['id_peminjaman'] !== $idPeminjaman) {
+                return redirect()->back()->with('errors', ['Pengajuan ini sudah memiliki peminjaman ruangan yang terhubung.']);
             }
             $peminjamanModel->update($idPeminjaman, ['id_pengajuan' => $id]);
         } elseif ($mode === 'new') {
@@ -554,8 +564,24 @@ class PengajuanController extends BasePengajuController
                 $keperluan = $pengajuan['nama_kegiatan'];
             }
 
+            if (!$this->validate(['tanggal_pinjam' => 'required|valid_date[Y-m-d]'])) {
+                return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+            }
+
             // Simpan sebagai pengajuan peminjaman ruangan terhubung (tetap menunggu pemeriksaan Fakultas/Akademik, BR-06/BR-07)
             $existingLinked = $peminjamanModel->where('id_pengajuan', $id)->first();
+            $validationError = $this->roomBookingValidationError(
+                $idRuangan,
+                $tanggalPinjam,
+                $waktuMulai,
+                $waktuSelesai,
+                $jumlahPeserta,
+                $existingLinked ? (int) $existingLinked['id_peminjaman'] : null
+            );
+            if ($validationError !== null) {
+                return redirect()->back()->withInput()->with('errors', [$validationError]);
+            }
+
             $dataPinjam     = [
                 'id_ruangan'          => $idRuangan,
                 'id_pengaju'          => (int) $pengaju['id_pengguna'],
@@ -763,6 +789,7 @@ class PengajuanController extends BasePengajuController
             ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
             ->join('role r', 'r.id_role = p.id_role', 'left')
             ->where('k.id_pengajuan', $id)
+            ->where('k.objek_pemeriksaan', 'Proposal')
             ->orderBy('k.waktu_keputusan', 'DESC')
             ->get()
             ->getRowArray();
@@ -825,6 +852,7 @@ class PengajuanController extends BasePengajuController
             ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
             ->join('role r', 'r.id_role = p.id_role', 'left')
             ->where('k.id_pengajuan', $id)
+            ->where('k.objek_pemeriksaan', 'Proposal')
             ->where('k.keputusan', 'Revisi')
             ->orderBy('k.waktu_keputusan', 'DESC')
             ->get()
@@ -956,6 +984,7 @@ class PengajuanController extends BasePengajuController
             ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
             ->join('role r', 'r.id_role = p.id_role', 'left')
             ->where('k.id_pengajuan', $id)
+            ->where('k.objek_pemeriksaan', 'Proposal')
             ->where('k.keputusan', 'Revisi')
             ->orderBy('k.waktu_keputusan', 'DESC')
             ->get()
@@ -1206,21 +1235,17 @@ class PengajuanController extends BasePengajuController
     }
 
     /**
-     * Ambil Nota Dinas peminjaman ruangan yang terkait dengan pengajuan atau organisasi pengaju.
+     * Ambil Nota Dinas dari peminjaman ruangan yang terkait langsung dengan pengajuan.
      */
-    private function getRelatedNodinRuangan(int $idPengajuan, int $idOrganisasi): ?array
+    private function getRelatedNodinRuangan(int $idPengajuan): ?array
     {
         $db = \Config\Database::connect();
         return $db->table('nodin_sk ns')
             ->select('ns.*, pr.kode_peminjaman, r.nama_ruangan')
             ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'inner')
             ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
-            ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
             ->where('ns.jenis_dokumen', 'Nota Dinas')
-            ->groupStart()
-                ->where('pr.id_pengajuan', $idPengajuan)
-                ->orWhere('p.id_organisasi', $idOrganisasi)
-            ->groupEnd()
+            ->where('pr.id_pengajuan', $idPengajuan)
             ->orderBy('ns.tanggal_terbit', 'DESC')
             ->get()
             ->getRowArray();

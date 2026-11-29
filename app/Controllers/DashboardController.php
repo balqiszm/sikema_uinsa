@@ -8,6 +8,10 @@ class DashboardController extends BaseController
     {
         $roleId = (int) session()->get('id_role');
 
+        if (in_array($roleId, [2, 3, 4], true)) {
+            return redirect()->to(base_url('pemeriksa'));
+        }
+
         if ($roleId === 1) {
             $db         = \Config\Database::connect();
             $idPengguna = (int) session()->get('id_pengguna');
@@ -140,6 +144,23 @@ class DashboardController extends BaseController
             ]);
         }
 
-        return view('dashboard/index');
+        $db = \Config\Database::connect();
+
+        return view('dashboard/index', [
+            'stats' => [
+                'active_users' => $db->table('pengguna')
+                    ->where('status_akun', 'Aktif')
+                    ->countAllResults(),
+                'inactive_users' => $db->table('pengguna')
+                    ->where('status_akun !=', 'Aktif')
+                    ->countAllResults(),
+                'active_organizations' => $db->table('organisasi')
+                    ->where('status_aktif', 'Aktif')
+                    ->countAllResults(),
+                'active_rooms' => $db->table('ruangan')
+                    ->where('status_aktif', 'Aktif')
+                    ->countAllResults(),
+            ],
+        ]);
     }
 }

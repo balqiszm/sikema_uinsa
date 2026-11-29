@@ -171,6 +171,8 @@ $routes->get('pengaju/peminjaman/ajukan', 'Pengaju\PeminjamanController::ajukan'
 $routes->get('pengaju/peminjaman/jadwal', 'Pengaju\PeminjamanController::jadwalJson', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/peminjaman/simpan', 'Pengaju\PeminjamanController::simpan', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/peminjaman/detail/(:num)', 'Pengaju\PeminjamanController::detail/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/peminjaman/revisi/(:num)', 'Pengaju\PeminjamanController::revisi/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/peminjaman/revisi/(:num)', 'Pengaju\PeminjamanController::simpanRevisi/$1', ['filter' => ['auth', 'role:1']]);
 
 // ==============================
 // PENGAJU - SK, DANA & PELAKSANAAN (UC-10, UC-12)
@@ -179,6 +181,8 @@ $routes->get('pengaju/sk-dana', 'Pengaju\SkDanaController::index', ['filter' => 
 $routes->get('pengaju/sk-dana/ajukan/(:num)', 'Pengaju\SkDanaController::ajukanDana/$1', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/sk-dana/simpan/(:num)', 'Pengaju\SkDanaController::simpanDana/$1', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/sk-dana/status/(:num)', 'Pengaju\SkDanaController::statusDana/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/sk-dana/revisi/(:num)', 'Pengaju\SkDanaController::revisiDana/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/sk-dana/revisi/(:num)', 'Pengaju\SkDanaController::simpanRevisiDana/$1', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/sk-dana/pelaksanaan/(:num)', 'Pengaju\SkDanaController::tandaiPelaksanaan/$1', ['filter' => ['auth', 'role:1']]);
 
 // ==============================
@@ -194,3 +198,29 @@ $routes->get('pengaju/lpj/selesai/(:num)', 'Pengaju\LpjController::selesai/$1', 
 // ==============================
 $routes->get('pengaju/notifikasi', 'Pengaju\NotifikasiController::index', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/notifikasi/buka/(:num)', 'Pengaju\NotifikasiController::buka/$1', ['filter' => ['auth', 'role:1']]);
+
+// ==============================
+// PEMERIKSA - PROPOSAL, RUANGAN, DANA & RIWAYAT
+// ==============================
+$routes->get('pemeriksa', 'PemeriksaController::dashboard', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/tugas', 'PemeriksaController::tugas', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/riwayat', 'PemeriksaController::riwayat', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/notifikasi', 'PemeriksaController::notifikasi', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/notifikasi/buka/(:num)', 'PemeriksaController::bukaNotifikasi/$1', ['filter' => ['auth', 'role:2,3,4']]);
+
+$routes->get('pemeriksa/proposal/(:num)', 'PemeriksaController::proposal/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->post('pemeriksa/proposal/(:num)/keputusan', 'PemeriksaController::putusanProposal/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->post('pemeriksa/proposal/(:num)/terbitkan-sk', 'PemeriksaController::terbitkanSkProposal/$1', ['filter' => ['auth', 'role:4']]);
+
+$routes->get('pemeriksa/ruangan/(:num)', 'PemeriksaController::ruangan/$1', ['filter' => ['auth', 'role:3']]);
+$routes->post('pemeriksa/ruangan/(:num)/keputusan', 'PemeriksaController::putusanRuangan/$1', ['filter' => ['auth', 'role:3']]);
+$routes->post('pemeriksa/ruangan/(:num)/terbitkan-nota-dinas', 'PemeriksaController::terbitkanNotaDinas/$1', ['filter' => ['auth', 'role:3']]);
+
+$routes->get('pemeriksa/dana/(:num)', 'PemeriksaController::dana/$1', ['filter' => ['auth', 'role:3,4']]);
+$routes->post('pemeriksa/dana/(:num)/keputusan', 'PemeriksaController::putusanDana/$1', ['filter' => ['auth', 'role:3,4']]);
+$routes->post('pemeriksa/dana/(:num)/terbitkan-sk', 'PemeriksaController::terbitkanSkDana/$1', ['filter' => ['auth', 'role:4']]);
+
+$routes->get('pemeriksa/lpj/(:num)', 'PemeriksaController::lpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->post('pemeriksa/lpj/(:num)/keputusan', 'PemeriksaController::putusanLpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
+
+$routes->get('pemeriksa/berkas/(:segment)/(:num)', 'PemeriksaController::berkas/$1/$2', ['filter' => ['auth', 'role:2,3,4']]);

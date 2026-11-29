@@ -47,13 +47,18 @@ class SkDanaController extends BasePengajuController
                 }
             }
 
-            $docRows = $db->table('nodin_sk')
-                ->whereIn('id_pengajuan', $ids)
-                ->orderBy('tanggal_terbit', 'DESC')
+            $docRows = $db->table('nodin_sk ns')
+                ->select('ns.*, COALESCE(ns.id_pengajuan, pr.id_pengajuan) AS linked_pengajuan')
+                ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
+                ->groupStart()
+                    ->whereIn('ns.id_pengajuan', $ids)
+                    ->orWhereIn('pr.id_pengajuan', $ids)
+                ->groupEnd()
+                ->orderBy('ns.tanggal_terbit', 'DESC')
                 ->get()
                 ->getResultArray();
             foreach ($docRows as $doc) {
-                $pid = (int) $doc['id_pengajuan'];
+                $pid = (int) $doc['linked_pengajuan'];
                 if ($doc['jenis_dokumen'] === 'Nota Dinas' && !isset($nodinByPengajuan[$pid])) {
                     $nodinByPengajuan[$pid] = $doc;
                 } elseif ($doc['jenis_dokumen'] === 'SK' && !isset($skByPengajuan[$pid])) {
@@ -212,8 +217,29 @@ class SkDanaController extends BasePengajuController
 
         $rab  = $db->table('rab')->where('id_pengajuan', $idPengajuan)->get()->getRowArray();
         $dana = $db->table('pengajuan_dana')->where('id_pengajuan', $idPengajuan)->orderBy('id_dana', 'DESC')->get()->getRowArray();
+        $latestDecision = $dana
+            ? $db->table('keputusan k')
+                ->select('k.*, p.nama AS nama_pemeriksa, r.nama_role AS role_pemeriksa')
+                ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
+                ->join('role r', 'r.id_role = p.id_role', 'left')
+                ->where('k.id_pengajuan', $idPengajuan)
+                ->where('k.objek_pemeriksaan', 'Pengajuan Dana')
+                ->orderBy('k.waktu_keputusan', 'DESC')
+                ->get()
+                ->getRowArray()
+            : null;
         $sk   = $db->table('nodin_sk')->where('id_pengajuan', $idPengajuan)->where('jenis_dokumen', 'SK')->orderBy('tanggal_terbit', 'DESC')->get()->getRowArray();
-        $nodin = $db->table('nodin_sk')->where('id_pengajuan', $idPengajuan)->where('jenis_dokumen', 'Nota Dinas')->orderBy('tanggal_terbit', 'DESC')->get()->getRowArray();
+        $nodin = $db->table('nodin_sk ns')
+            ->select('ns.*')
+            ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
+            ->where('ns.jenis_dokumen', 'Nota Dinas')
+            ->groupStart()
+                ->where('ns.id_pengajuan', $idPengajuan)
+                ->orWhere('pr.id_pengajuan', $idPengajuan)
+            ->groupEnd()
+            ->orderBy('ns.tanggal_terbit', 'DESC')
+            ->get()
+            ->getRowArray();
 
         $jenis        = $pengaju['jenis_organisasi'] ?? '';
         $pemeriksaRab = in_array($jenis, ['UKM Universitas', 'DEMA Universitas'], true) ? 'Wakil Rektor' : 'Fakultas/Akademik';
@@ -223,10 +249,116 @@ class SkDanaController extends BasePengajuController
             'pengajuan'    => $pengajuan,
             'rab'          => $rab,
             'dana'         => $dana,
+            'latestDecision' => $latestDecision,
             'sk'           => $sk,
             'nodin'        => $nodin,
             'pemeriksaRab' => $pemeriksaRab,
         ]);
+    }
+
+    public function revisiDana(int $idPengajuan)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $db = \Config\Database::connect();
+        $pengajuan = $db->table('pengajuan_kegiatan')
+            ->where('id_pengajuan', $idPengajuan)
+            ->where('id_organisasi', (int) $pengaju['id_organisasi'])
+            ->get()
+            ->getRowArray();
+        $dana = $db->table('pengajuan_dana')
+            ->where('id_pengajuan', $idPengajuan)
+            ->orderBy('id_dana', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        if (!$pengajuan || !$dana || $dana['status_pemeriksaan'] !== 'Perlu Revisi') {
+            return redirect()->to(base_url('pengaju/sk-dana/status/' . $idPengajuan))
+                ->with('error', 'Pengajuan dana tidak ditemukan atau tidak sedang menunggu revisi.');
+        }
+
+        $rab = $db->table('rab')->where('id_rab', $dana['id_rab'])->get()->getRowArray();
+        $keputusan = $db->table('keputusan')
+            ->where('id_pengajuan', $idPengajuan)
+            ->where('objek_pemeriksaan', 'Pengajuan Dana')
+            ->where('keputusan', 'Revisi')
+            ->orderBy('waktu_keputusan', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        return view('pengaju/sk_dana/revisi', [
+            'pengajuan' => $pengajuan,
+            'dana'      => $dana,
+            'rab'       => $rab,
+            'keputusan' => $keputusan,
+        ]);
+    }
+
+    public function simpanRevisiDana(int $idPengajuan)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $db = \Config\Database::connect();
+        $pengajuan = $db->table('pengajuan_kegiatan')
+            ->where('id_pengajuan', $idPengajuan)
+            ->where('id_organisasi', (int) $pengaju['id_organisasi'])
+            ->get()
+            ->getRowArray();
+        $dana = $db->table('pengajuan_dana')
+            ->where('id_pengajuan', $idPengajuan)
+            ->orderBy('id_dana', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        if (!$pengajuan || !$dana || $dana['status_pemeriksaan'] !== 'Perlu Revisi') {
+            return redirect()->to(base_url('pengaju/sk-dana/status/' . $idPengajuan))
+                ->with('error', 'Pengajuan dana tidak ditemukan atau tidak sedang menunggu revisi.');
+        }
+        if (!$this->validate(['nominal' => 'required|numeric|greater_than[0]'])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $nominal = (float) $this->request->getPost('nominal');
+        $fallbackRole = in_array($pengaju['jenis_organisasi'] ?? '', ['UKM Universitas', 'DEMA Universitas'], true) ? 4 : 3;
+        $examinerRole = $fallbackRole;
+        $examinerName = $examinerRole === 4 ? 'Wakil Rektor' : 'Fakultas/Akademik';
+
+        $db->transStart();
+        $db->table('pengajuan_dana')
+            ->where('id_dana', (int) $dana['id_dana'])
+            ->where('id_pengajuan', $idPengajuan)
+            ->update([
+                'nominal'            => $nominal,
+                'status_pemeriksaan' => 'Diajukan',
+            ]);
+        $this->recordRiwayat(
+            (int) $pengaju['id_pengguna'],
+            'Pengajuan Dana',
+            'Diajukan',
+            ($pengaju['nama_organisasi'] ?? 'Pengaju') . ' — Mengajukan kembali revisi dana Rp ' . number_format($nominal, 0, ',', '.'),
+            $idPengajuan,
+            null
+        );
+        $this->notifyRole(
+            $examinerRole,
+            'Revisi pengajuan dana untuk "' . $pengajuan['nama_kegiatan'] . '" telah diajukan kembali.',
+            $idPengajuan,
+            null
+        );
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', 'Gagal mengirim revisi pengajuan dana.');
+        }
+
+        return redirect()->to(base_url('pengaju/sk-dana/status/' . $idPengajuan))
+            ->with('success', 'Revisi pengajuan dana berhasil dikirim kembali ke ' . $examinerName . '.');
     }
 
     /**
@@ -251,10 +383,17 @@ class SkDanaController extends BasePengajuController
         }
 
         $dana  = $db->table('pengajuan_dana')->where('id_pengajuan', $idPengajuan)->orderBy('id_dana', 'DESC')->get()->getRowArray();
-        $nodin = $db->table('nodin_sk')->where('id_pengajuan', $idPengajuan)->get()->getRowArray();
+        $hasProjectDocument = $db->table('nodin_sk ns')
+            ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
+            ->whereIn('ns.jenis_dokumen', ['Nota Dinas', 'SK'])
+            ->groupStart()
+                ->where('ns.id_pengajuan', $idPengajuan)
+                ->orWhere('pr.id_pengajuan', $idPengajuan)
+            ->groupEnd()
+            ->countAllResults() > 0;
 
         // BR-10: Nota Dinas/SK terbit atau pencairan dana dicatat
-        $syaratTerpenuhi = ($nodin !== null) || ($dana && $dana['status_pencairan'] === 'Cair');
+        $syaratTerpenuhi = $hasProjectDocument || ($dana && $dana['status_pencairan'] === 'Cair');
         if (!$syaratTerpenuhi) {
             return redirect()->back()->with('error', 'Tahap Pelaksanaan belum dapat ditandai sebelum Nota Dinas/SK terbit atau dana dicairkan (BR-10).');
         }

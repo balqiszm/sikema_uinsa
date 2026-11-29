@@ -166,10 +166,6 @@ class PeminjamanController extends BasePengajuController
         $keterkaitan   = (string) $this->request->getPost('keterkaitan');
         $idPengajuan   = $keterkaitan === 'proposal' ? (int) $this->request->getPost('id_pengajuan') : null;
 
-        if ($waktuSelesai <= $waktuMulai) {
-            return redirect()->back()->withInput()->with('errors', ['Jam selesai harus lebih besar dari jam mulai.']);
-        }
-
         $db = \Config\Database::connect();
         if ($idPengajuan !== null) {
             if ($idPengajuan <= 0) {
@@ -185,26 +181,15 @@ class PeminjamanController extends BasePengajuController
             }
         }
 
-        // Cek bentrok pada jadwal_ruangan & peminjaman yang sudah disetujui
-        $bentrokJadwal = $db->table('jadwal_ruangan')
-            ->where('id_ruangan', $idRuangan)
-            ->where('tanggal', $tanggalPinjam)
-            ->where('waktu_mulai <', $waktuSelesai)
-            ->where('waktu_selesai >', $waktuMulai)
-            ->countAllResults();
-
-        $bentrokPinjam = $db->table('peminjaman_ruangan')
-            ->where('id_ruangan', $idRuangan)
-            ->where('tanggal_pinjam', $tanggalPinjam)
-            ->where('status_peminjaman', 'Disetujui')
-            ->where('waktu_mulai <', $waktuSelesai)
-            ->where('waktu_selesai >', $waktuMulai)
-            ->countAllResults();
-
-        if ($bentrokJadwal > 0 || $bentrokPinjam > 0) {
-            return redirect()->back()->withInput()->with('errors', [
-                'Jadwal yang dipilih bentrok dengan penggunaan ruangan lain. Silakan pilih waktu atau ruangan lain.',
-            ]);
+        $validationError = $this->roomBookingValidationError(
+            $idRuangan,
+            $tanggalPinjam,
+            $waktuMulai,
+            $waktuSelesai,
+            $jumlahPeserta
+        );
+        if ($validationError !== null) {
+            return redirect()->back()->withInput()->with('errors', [$validationError]);
         }
 
         $kode            = 'PJM-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(2)));
@@ -261,6 +246,133 @@ class PeminjamanController extends BasePengajuController
         ]);
     }
 
+    public function revisi(int $id)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $db = \Config\Database::connect();
+        $peminjaman = $db->table('peminjaman_ruangan')
+            ->where('id_peminjaman', $id)
+            ->where('id_pengaju', (int) $pengaju['id_pengguna'])
+            ->get()
+            ->getRowArray();
+
+        if (!$peminjaman || $peminjaman['status_peminjaman'] !== 'Perlu Revisi') {
+            return redirect()->to(base_url('pengaju/peminjaman'))
+                ->with('error', 'Permohonan tidak ditemukan atau tidak sedang menunggu revisi.');
+        }
+
+        $ruangans = $db->table('ruangan')
+            ->where('status_aktif', 'Aktif')
+            ->orderBy('nama_ruangan', 'ASC')
+            ->get()
+            ->getResultArray();
+        $keputusan = $db->table('keputusan')
+            ->where('id_peminjaman', $id)
+            ->where('objek_pemeriksaan', 'Peminjaman Ruangan')
+            ->where('keputusan', 'Revisi')
+            ->orderBy('waktu_keputusan', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        return view('pengaju/peminjaman/revisi', [
+            'peminjaman' => $peminjaman,
+            'ruangans'   => $ruangans,
+            'keputusan'  => $keputusan,
+        ]);
+    }
+
+    public function simpanRevisi(int $id)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $db = \Config\Database::connect();
+        $peminjaman = $db->table('peminjaman_ruangan')
+            ->where('id_peminjaman', $id)
+            ->where('id_pengaju', (int) $pengaju['id_pengguna'])
+            ->get()
+            ->getRowArray();
+
+        if (!$peminjaman || $peminjaman['status_peminjaman'] !== 'Perlu Revisi') {
+            return redirect()->to(base_url('pengaju/peminjaman'))
+                ->with('error', 'Permohonan tidak ditemukan atau tidak sedang menunggu revisi.');
+        }
+
+        $rules = [
+            'id_ruangan'     => 'required|is_natural_no_zero',
+            'tanggal_pinjam' => 'required|valid_date[Y-m-d]',
+            'waktu_mulai'    => 'required',
+            'waktu_selesai'  => 'required',
+            'jumlah_peserta' => 'required|is_natural_no_zero',
+            'keperluan'      => 'required|min_length[3]|max_length[255]',
+        ];
+        if (!$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $idRuangan     = (int) $this->request->getPost('id_ruangan');
+        $tanggalPinjam = (string) $this->request->getPost('tanggal_pinjam');
+        $waktuMulai    = (string) $this->request->getPost('waktu_mulai');
+        $waktuSelesai  = (string) $this->request->getPost('waktu_selesai');
+        $jumlahPeserta = (int) $this->request->getPost('jumlah_peserta');
+        $keperluan     = trim((string) $this->request->getPost('keperluan'));
+
+        $validationError = $this->roomBookingValidationError(
+            $idRuangan,
+            $tanggalPinjam,
+            $waktuMulai,
+            $waktuSelesai,
+            $jumlahPeserta,
+            $id
+        );
+        if ($validationError !== null) {
+            return redirect()->back()->withInput()->with('errors', [$validationError]);
+        }
+
+        $db->transStart();
+        $db->table('peminjaman_ruangan')
+            ->where('id_peminjaman', $id)
+            ->update([
+                'id_ruangan'          => $idRuangan,
+                'tanggal_pinjam'      => $tanggalPinjam,
+                'waktu_mulai'         => $waktuMulai,
+                'waktu_selesai'       => $waktuSelesai,
+                'jumlah_peserta'      => $jumlahPeserta,
+                'keperluan'           => $keperluan,
+                'status_ketersediaan' => 'Belum Dicek',
+                'status_peminjaman'   => 'Diajukan',
+            ]);
+
+        $this->recordRiwayat(
+            (int) $pengaju['id_pengguna'],
+            'Peminjaman Ruangan',
+            'Diajukan',
+            ($pengaju['nama_organisasi'] ?? 'Pengaju') . ' — Mengajukan kembali revisi peminjaman ruangan (' . $peminjaman['kode_peminjaman'] . ')',
+            $peminjaman['id_pengajuan'] ? (int) $peminjaman['id_pengajuan'] : null,
+            $id
+        );
+        $this->notifyRole(
+            3,
+            'Revisi peminjaman ruangan ' . $peminjaman['kode_peminjaman'] . ' telah diajukan kembali.',
+            $peminjaman['id_pengajuan'] ? (int) $peminjaman['id_pengajuan'] : null,
+            $id
+        );
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('errors', ['Gagal mengirim revisi peminjaman ruangan.']);
+        }
+
+        return redirect()->to(base_url('pengaju/peminjaman/detail/' . $id))
+            ->with('success', 'Revisi peminjaman ruangan berhasil dikirim kembali ke Fakultas/Akademik.');
+    }
+
     /**
      * Detail & Status Peminjaman Ruangan (Layar 14).
      */
@@ -301,6 +413,7 @@ class PeminjamanController extends BasePengajuController
             ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
             ->join('role r', 'r.id_role = p.id_role', 'left')
             ->where('k.id_peminjaman', $id)
+            ->where('k.objek_pemeriksaan', 'Peminjaman Ruangan')
             ->orderBy('k.waktu_keputusan', 'DESC')
             ->get()
             ->getRowArray();

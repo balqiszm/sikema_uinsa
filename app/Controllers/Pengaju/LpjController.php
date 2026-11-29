@@ -48,11 +48,25 @@ class LpjController extends BasePengajuController
             }
         }
 
-        $nodinRows = $db->table('nodin_sk')->get()->getResultArray();
+        $projectIds = array_map('intval', array_column($kegiatanRows, 'id_pengajuan'));
+        $nodinRows   = [];
+        if (!empty($projectIds)) {
+            $nodinRows = $db->table('nodin_sk ns')
+                ->select('ns.id_pengajuan, pr.id_pengajuan AS room_pengajuan')
+                ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
+                ->whereIn('ns.jenis_dokumen', ['Nota Dinas', 'SK'])
+                ->groupStart()
+                    ->whereIn('ns.id_pengajuan', $projectIds)
+                    ->orWhereIn('pr.id_pengajuan', $projectIds)
+                ->groupEnd()
+                ->get()
+                ->getResultArray();
+        }
         $hasNodin  = [];
         foreach ($nodinRows as $n) {
-            if (!empty($n['id_pengajuan'])) {
-                $hasNodin[(int) $n['id_pengajuan']] = true;
+            $idPengajuan = (int) ($n['id_pengajuan'] ?: $n['room_pengajuan']);
+            if ($idPengajuan > 0) {
+                $hasNodin[$idPengajuan] = true;
             }
         }
 
@@ -145,8 +159,17 @@ class LpjController extends BasePengajuController
             ->get()
             ->getRowArray();
 
+        if (!$this->isReadyForLpj($pengajuan)) {
+            return redirect()->to(base_url('pengaju/lpj'))
+                ->with('error', 'LPJ belum dapat diunggah sebelum kegiatan memasuki tahap pelaksanaan atau memiliki dokumen resmi/pencairan dana.');
+        }
+
         if ($lpj && $lpj['status_verifikasi'] === 'Disetujui') {
             return redirect()->to(base_url('pengaju/lpj/selesai/' . $idPengajuan));
+        }
+        if ($lpj && $lpj['status_verifikasi'] === 'Belum Diperiksa') {
+            return redirect()->to(base_url('pengaju/lpj'))
+                ->with('error', 'LPJ masih menunggu pemeriksaan dan belum dapat diunggah ulang.');
         }
 
         $pendukung = [];
@@ -165,6 +188,7 @@ class LpjController extends BasePengajuController
                 ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
                 ->join('role r', 'r.id_role = p.id_role', 'left')
                 ->where('k.id_pengajuan', $idPengajuan)
+                ->where('k.objek_pemeriksaan', 'LPJ')
                 ->where('k.keputusan', 'Revisi')
                 ->orderBy('k.waktu_keputusan', 'DESC')
                 ->get()
@@ -201,6 +225,25 @@ class LpjController extends BasePengajuController
         if (!$pengajuan || !in_array($pengajuan['status_pengajuan'], ['Disetujui', 'Selesai'], true)) {
             return redirect()->to(base_url('pengaju/lpj'))
                 ->with('error', 'Kegiatan tidak valid untuk unggah LPJ.');
+        }
+
+        if (!$this->isReadyForLpj($pengajuan)) {
+            return redirect()->to(base_url('pengaju/lpj'))
+                ->with('error', 'LPJ belum dapat diunggah sebelum kegiatan memasuki tahap pelaksanaan atau memiliki dokumen resmi/pencairan dana.');
+        }
+
+        $latestLpj = \Config\Database::connect()->table('lpj')
+            ->where('id_pengajuan', $idPengajuan)
+            ->orderBy('versi_revisi', 'DESC')
+            ->orderBy('id_lpj', 'DESC')
+            ->get()
+            ->getRowArray();
+        if ($latestLpj && !in_array($latestLpj['status_verifikasi'], ['Perlu Revisi', 'Ditolak'], true)) {
+            if ($latestLpj['status_verifikasi'] === 'Disetujui') {
+                return redirect()->to(base_url('pengaju/lpj/selesai/' . $idPengajuan));
+            }
+            return redirect()->to(base_url('pengaju/lpj'))
+                ->with('error', 'LPJ terbaru masih menunggu pemeriksaan dan belum dapat diunggah ulang.');
         }
 
         $fileLpj = $this->request->getFile('file_lpj');
@@ -310,7 +353,14 @@ class LpjController extends BasePengajuController
             ->get()
             ->getRowArray();
 
-        if (!$pengajuan) {
+        $latestLpj = $db->table('lpj')
+            ->where('id_pengajuan', $idPengajuan)
+            ->orderBy('versi_revisi', 'DESC')
+            ->orderBy('id_lpj', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        if (!$pengajuan || !$latestLpj || $latestLpj['status_verifikasi'] !== 'Disetujui') {
             return redirect()->to(base_url('pengaju/lpj'));
         }
 
@@ -328,5 +378,32 @@ class LpjController extends BasePengajuController
             'pengajuan' => $pengajuan,
             'riwayat'   => $riwayat,
         ]);
+    }
+
+    private function isReadyForLpj(array $pengajuan): bool
+    {
+        if (in_array($pengajuan['tahap_saat_ini'], ['Pelaksanaan', 'LPJ', 'Selesai'], true)) {
+            return true;
+        }
+
+        $idPengajuan = (int) $pengajuan['id_pengajuan'];
+        $db = \Config\Database::connect();
+        $hasOfficialDocument = $db->table('nodin_sk ns')
+            ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
+            ->whereIn('ns.jenis_dokumen', ['Nota Dinas', 'SK'])
+            ->groupStart()
+                ->where('ns.id_pengajuan', $idPengajuan)
+                ->orWhere('pr.id_pengajuan', $idPengajuan)
+            ->groupEnd()
+            ->countAllResults() > 0;
+        $hasDisbursedFund = $db->table('pengajuan_dana')
+            ->where('id_pengajuan', $idPengajuan)
+            ->where('status_pencairan', 'Cair')
+            ->countAllResults() > 0;
+        $hasExistingLpj = $db->table('lpj')
+            ->where('id_pengajuan', $idPengajuan)
+            ->countAllResults() > 0;
+
+        return $hasOfficialDocument || $hasDisbursedFund || $hasExistingLpj;
     }
 }

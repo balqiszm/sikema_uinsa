@@ -1,7 +1,7 @@
 <?php
 $roleId = (int) session()->get('id_role');
 $unreadCount = 0;
-if ($roleId === 1 && session()->get('id_pengguna')) {
+if (in_array($roleId, [1, 2, 3, 4], true) && session()->get('id_pengguna')) {
     $unreadCount = \Config\Database::connect()
         ->table('notifikasi')
         ->where('id_penerima', (int) session()->get('id_pengguna'))
@@ -74,6 +74,35 @@ $uri = uri_string();
             </a>
 <?php endif; ?>
 
+<?php if (in_array($roleId, [2, 3, 4], true)): ?>
+            <a href="<?= base_url('pemeriksa') ?>"
+                class="nav-link <?= $uri === 'pemeriksa' ? 'active' : '' ?>">
+                <span class="nav-icon">⌂</span>
+                <span>Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?></span>
+            </a>
+
+            <a href="<?= base_url('pemeriksa/tugas') ?>"
+                class="nav-link <?= str_starts_with($uri, 'pemeriksa/tugas') || str_starts_with($uri, 'pemeriksa/proposal') || str_starts_with($uri, 'pemeriksa/ruangan') || str_starts_with($uri, 'pemeriksa/dana') || str_starts_with($uri, 'pemeriksa/lpj') ? 'active' : '' ?>">
+                <span class="nav-icon">▤</span>
+                <span>Inbox Pemeriksaan</span>
+            </a>
+
+            <a href="<?= base_url('pemeriksa/riwayat') ?>"
+                class="nav-link <?= str_starts_with($uri, 'pemeriksa/riwayat') ? 'active' : '' ?>">
+                <span class="nav-icon">◷</span>
+                <span>Riwayat Pemeriksaan</span>
+            </a>
+
+            <a href="<?= base_url('pemeriksa/notifikasi') ?>"
+                class="nav-link <?= str_starts_with($uri, 'pemeriksa/notifikasi') ? 'active' : '' ?>">
+                <span class="nav-icon">⍾</span>
+                <span>Notifikasi</span>
+                <?php if ($unreadCount > 0): ?>
+                    <span class="nav-badge"><?= $unreadCount ?></span>
+                <?php endif; ?>
+            </a>
+<?php endif; ?>
+
 <?php if ($roleId === 5): ?>
             <a href="<?= base_url('admin/akun') ?>"
                 class="nav-link <?= $uri === 'admin/akun' ? 'active' : '' ?>">
@@ -117,8 +146,8 @@ $uri = uri_string();
             <?php endif; ?>
 
             <div class="topbar-right">
-                <?php if ($roleId === 1): ?>
-                    <a href="<?= base_url('pengaju/notifikasi') ?>" class="notification-button" aria-label="Notifikasi" style="text-decoration: none;">
+                <?php if (in_array($roleId, [1, 2, 3, 4], true)): ?>
+                    <a href="<?= base_url($roleId === 1 ? 'pengaju/notifikasi' : 'pemeriksa/notifikasi') ?>" class="notification-button" aria-label="Notifikasi" style="text-decoration: none;">
                         ⍾
                         <?php if ($unreadCount > 0): ?>
                             <span class="notification-dot"></span>

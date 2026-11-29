@@ -1,0 +1,190 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('title') ?>
+Pemeriksaan Proposal
+<?= $this->endSection() ?>
+
+<?= $this->section('content') ?>
+
+<?php
+$statusClass = match ($pengajuan['status_pengajuan']) {
+    'Disetujui' => 'disetujui',
+    'Ditolak' => 'ditolak',
+    'Perlu Revisi' => 'revisi',
+    default => 'diproses',
+};
+?>
+
+<div class="page-heading">
+    <h1>Pemeriksaan Proposal</h1>
+    <p><?= esc($pengajuan['kode_pengajuan']) ?> · <?= esc($pengajuan['nama_organisasi']) ?></p>
+</div>
+
+<?= view('pemeriksa/_messages') ?>
+
+<div class="reviewer-summary">
+    <div>
+        <h2><?= esc($pengajuan['nama_kegiatan']) ?></h2>
+        <p><?= esc($pengajuan['nama_pengaju']) ?> · <?= esc($pengajuan['jenis_organisasi']) ?></p>
+    </div>
+    <span class="status-badge <?= $statusClass ?>"><?= esc($pengajuan['status_pengajuan']) ?></span>
+</div>
+
+<div class="detail-grid-2">
+    <section class="detail-card">
+        <h3>Informasi Kegiatan</h3>
+        <dl class="detail-kv">
+            <dt>Organisasi</dt>
+            <dd><?= esc($pengajuan['nama_organisasi']) ?></dd>
+            <dt>Unit Induk</dt>
+            <dd><?= esc($pengajuan['prodi_fakultas_induk'] ?: '-') ?></dd>
+            <dt>Tanggal</dt>
+            <dd><?= esc($pengajuan['tanggal_kegiatan']) ?></dd>
+            <dt>Lokasi</dt>
+            <dd><?= esc($pengajuan['lokasi_kegiatan'] ?: '-') ?></dd>
+            <dt>Tahap</dt>
+            <dd><?= esc($pengajuan['tahap_saat_ini'] ?: '-') ?></dd>
+            <dt>Dikirim</dt>
+            <dd><?= esc($pengajuan['waktu_submit'] ?: $pengajuan['created_at']) ?></dd>
+        </dl>
+        <div class="review-copy">
+            <h4>Deskripsi / Konsep</h4>
+            <p><?= nl2br(esc($pengajuan['deskripsi_konsep'] ?: 'Belum diisi.')) ?></p>
+            <h4>Susunan Acara</h4>
+            <p><?= nl2br(esc($pengajuan['susunan_acara'] ?: 'Belum diisi.')) ?></p>
+        </div>
+        <div class="review-files">
+            <h4>Proposal dan Dokumen Pendukung</h4>
+            <?php if ($proposal): ?>
+                <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" class="file-item">
+                    Proposal v<?= (int) $proposal['versi_revisi'] ?> · <?= esc($proposal['tanggal_unggah']) ?>
+                    <span class="table-action">Unduh PDF</span>
+                </a>
+            <?php else: ?>
+                <p class="empty-state">Belum ada file proposal.</p>
+            <?php endif; ?>
+            <?php foreach ($documents as $document): ?>
+                <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>" class="file-item">
+                    <?= esc($document['nama_file']) ?>
+                    <span class="table-action">Unduh</span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+        <?php if ($room): ?>
+            <div class="review-files">
+                <h4>Peminjaman Ruangan Terkait</h4>
+                <a href="<?= base_url('pemeriksa/ruangan/' . (int) $room['id_peminjaman']) ?>" class="file-item">
+                    <?= esc($room['kode_peminjaman']) ?> · <?= esc($room['nama_ruangan'] ?: 'Ruangan') ?> · <?= esc($room['status_peminjaman']) ?>
+                    <span class="table-action">Lihat</span>
+                </a>
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <section class="detail-card">
+        <h3>Rencana Anggaran Biaya</h3>
+        <?php if ($rab): ?>
+            <div class="review-total">
+                <span>Total RAB</span>
+                <strong>Rp <?= number_format((float) $rab['total_anggaran'], 0, ',', '.') ?></strong>
+                <span class="status-badge <?= $rab['status_kesesuaian'] === 'Sesuai' ? 'disetujui' : 'diproses' ?>">
+                    <?= esc($rab['status_kesesuaian']) ?>
+                </span>
+            </div>
+            <?php if (!empty($items)): ?>
+                <div class="table-wrapper">
+                    <table class="account-table">
+                        <thead>
+                            <tr><th>Uraian</th><th>Jumlah</th><th>Harga Satuan</th><th>Subtotal</th></tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($items as $item): ?>
+                            <tr>
+                                <td><?= esc($item['uraian_item']) ?></td>
+                                <td><?= (int) $item['jumlah'] ?></td>
+                                <td>Rp <?= number_format((float) $item['harga_satuan'], 0, ',', '.') ?></td>
+                                <td>Rp <?= number_format((float) $item['subtotal'], 0, ',', '.') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <p class="empty-state">Belum ada rincian item RAB.</p>
+            <?php endif; ?>
+        <?php else: ?>
+            <p class="empty-state">RAB belum tersedia.</p>
+        <?php endif; ?>
+    </section>
+</div>
+
+<?php if ($canReview): ?>
+    <section class="detail-card review-action-card">
+        <?= view('pemeriksa/_decision_form', [
+            'actionUrl' => base_url('pemeriksa/proposal/' . (int) $pengajuan['id_pengajuan'] . '/keputusan'),
+        ]) ?>
+    </section>
+<?php else: ?>
+    <div class="info-banner">
+        <div>
+            <strong>Proposal tidak sedang menunggu keputusan Anda.</strong>
+            <p>Anda tetap dapat melihat riwayat pemeriksaan sesuai kewenangan.</p>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if ($canIssueSk): ?>
+    <section class="detail-card review-action-card">
+        <h3>Penerbitan SK</h3>
+        <p class="review-hint">Wakil Rektor dapat menerbitkan SK setelah proposal disetujui.</p>
+        <form action="<?= base_url('pemeriksa/proposal/' . (int) $pengajuan['id_pengajuan'] . '/terbitkan-sk') ?>" method="post" enctype="multipart/form-data" class="review-form">
+            <?= csrf_field() ?>
+            <label for="nomor_dokumen">Nomor SK</label>
+            <input id="nomor_dokumen" type="text" name="nomor_dokumen" value="<?= esc(old('nomor_dokumen')) ?>" maxlength="100" required>
+            <label for="tanggal_terbit">Tanggal Terbit</label>
+            <input id="tanggal_terbit" type="date" name="tanggal_terbit" value="<?= esc(old('tanggal_terbit', date('Y-m-d'))) ?>" required>
+            <label for="file_dokumen">Lampiran PDF (opsional, maksimal 10 MB)</label>
+            <input id="file_dokumen" type="file" name="file_dokumen" accept="application/pdf,.pdf">
+            <div class="form-actions"><button type="submit" class="primary-button">Terbitkan SK</button></div>
+        </form>
+    </section>
+<?php elseif ($sk): ?>
+    <div class="info-banner">
+        <div>
+            <strong>SK telah diterbitkan</strong>
+            <p>Nomor <?= esc($sk['nomor_dokumen']) ?> · <?= esc($sk['tanggal_terbit']) ?></p>
+        </div>
+        <?php if (!empty($sk['file_dokumen'])): ?>
+            <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="secondary-button">Unduh PDF</a>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<div class="detail-grid-2">
+    <section class="detail-card">
+        <h3>Riwayat Keputusan</h3>
+        <?php if (empty($decisions)): ?>
+            <p class="empty-state">Belum ada keputusan pemeriksa.</p>
+        <?php else: ?>
+            <div class="timeline-list">
+                <?php foreach ($decisions as $decision): ?>
+                    <div class="timeline-item">
+                        <span class="timeline-time"><?= esc(date('d M H:i', strtotime((string) $decision['waktu_keputusan']))) ?></span>
+                        <div>
+                            <strong><?= esc($decision['role_pemeriksa'] ?: 'Pemeriksa') ?> · <?= esc($decision['keputusan']) ?></strong>
+                            <p class="review-hint"><?= esc($decision['catatan_revisi'] ?: 'Tanpa catatan') ?></p>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+    <section class="detail-card">
+        <h3>Riwayat Pengajuan</h3>
+        <?= view('pemeriksa/_history', ['history' => $history]) ?>
+    </section>
+</div>
+
+<div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+
+<?= $this->endSection() ?>

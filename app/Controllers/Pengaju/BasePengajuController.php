@@ -3,6 +3,7 @@
 namespace App\Controllers\Pengaju;
 
 use App\Controllers\BaseController;
+use App\Libraries\PemeriksaWorkflow;
 use App\Models\NotifikasiModel;
 use App\Models\RiwayatStatusModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -35,6 +36,60 @@ abstract class BasePengajuController extends BaseController
             ->where('pengguna.id_pengguna', $idPengguna)
             ->get()
             ->getRowArray();
+    }
+
+    protected function roomBookingValidationError(
+        int $idRuangan,
+        string $tanggal,
+        string $waktuMulai,
+        string $waktuSelesai,
+        int $jumlahPeserta,
+        ?int $excludePeminjaman = null
+    ): ?string {
+        $mulai = \DateTimeImmutable::createFromFormat('!H:i', $waktuMulai);
+        $selesai = \DateTimeImmutable::createFromFormat('!H:i', $waktuSelesai);
+        if (!$mulai || !$selesai || $mulai->format('H:i') !== $waktuMulai
+            || $selesai->format('H:i') !== $waktuSelesai || $selesai <= $mulai
+        ) {
+            return 'Jam mulai dan selesai tidak valid.';
+        }
+
+        $db = \Config\Database::connect();
+        $ruangan = $db->table('ruangan')
+            ->select('kapasitas')
+            ->where('id_ruangan', $idRuangan)
+            ->where('status_aktif', 'Aktif')
+            ->get()
+            ->getRowArray();
+
+        if (!$ruangan) {
+            return 'Ruangan tidak tersedia atau sudah tidak aktif.';
+        }
+        if ($jumlahPeserta <= 0 || $jumlahPeserta > (int) $ruangan['kapasitas']) {
+            return 'Jumlah peserta harus lebih dari 0 dan tidak melebihi kapasitas ruangan.';
+        }
+
+        $scheduleConflict = $db->table('jadwal_ruangan')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal', $tanggal)
+            ->where('waktu_mulai <', $waktuSelesai)
+            ->where('waktu_selesai >', $waktuMulai)
+            ->countAllResults();
+        $bookingQuery = $db->table('peminjaman_ruangan')
+            ->where('id_ruangan', $idRuangan)
+            ->where('tanggal_pinjam', $tanggal)
+            ->whereIn('status_peminjaman', ['Diajukan', 'Diproses', 'Disetujui'])
+            ->where('waktu_mulai <', $waktuSelesai)
+            ->where('waktu_selesai >', $waktuMulai);
+        if ($excludePeminjaman !== null) {
+            $bookingQuery->where('id_peminjaman !=', $excludePeminjaman);
+        }
+
+        if ($scheduleConflict > 0 || $bookingQuery->countAllResults() > 0) {
+            return 'Jadwal yang dipilih bentrok dengan penggunaan ruangan lain. Silakan pilih waktu atau ruangan lain.';
+        }
+
+        return null;
     }
 
     /**
@@ -124,13 +179,12 @@ abstract class BasePengajuController extends BaseController
     protected function getLpjExaminer(?array $pengaju): array
     {
         $jenis = $pengaju['jenis_organisasi'] ?? '';
-        if ($jenis === 'HIMA') {
-            return ['role_id' => 2, 'label' => 'Prodi'];
-        }
-        if ($jenis === 'UKM Fakultas' || $jenis === 'DEMA Fakultas') {
-            return ['role_id' => 3, 'label' => 'Fakultas/Akademik'];
-        }
-        return ['role_id' => 4, 'label' => 'Wakil Rektor'];
+        $roleId = PemeriksaWorkflow::lpjReviewerRole($jenis) ?? 4;
+
+        return [
+            'role_id' => $roleId,
+            'label'   => PemeriksaWorkflow::stageForRole($roleId) ?? 'Wakil Rektor',
+        ];
     }
 
     /**

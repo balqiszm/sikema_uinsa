@@ -32,7 +32,7 @@ Kegiatan Selesai
             <dd><?= esc($pengajuan['tanggal_kegiatan']) ?></dd>
 
             <dt>Lokasi</dt>
-            <dd><?= esc($pengajuan['lokasi']) ?></dd>
+            <dd><?= esc($pengajuan['lokasi_kegiatan'] ?: '-') ?></dd>
 
             <dt>Status Akhir</dt>
             <dd><span class="status-badge selesai"><?= esc($pengajuan['status_pengajuan']) ?></span></dd>

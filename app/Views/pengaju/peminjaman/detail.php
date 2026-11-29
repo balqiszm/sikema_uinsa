@@ -11,6 +11,10 @@ Detail Peminjaman Ruangan
     <p><?= esc($peminjaman['kode_peminjaman']) ?> — <?= esc($peminjaman['nama_ruangan'] ?? 'Ruangan') ?></p>
 </div>
 
+<?php if (session()->has('success')): ?>
+    <div class="alert-success" style="margin: 0 0 16px;"><?= esc(session()->getFlashdata('success')) ?></div>
+<?php endif; ?>
+
 <?php
 $st = $peminjaman['status_peminjaman'];
 $badgeClass = match ($st) {
@@ -120,6 +124,9 @@ $badgeClass = match ($st) {
 </div>
 
 <div class="form-actions" style="margin-top: 18px;">
+    <?php if ($st === 'Perlu Revisi'): ?>
+        <a href="<?= base_url('pengaju/peminjaman/revisi/' . (int) $peminjaman['id_peminjaman']) ?>" class="primary-button">Perbaiki &amp; Ajukan Kembali</a>
+    <?php endif; ?>
     <a href="<?= base_url('pengaju/peminjaman') ?>" class="secondary-button">← Kembali ke Daftar Peminjaman</a>
 </div>
 
