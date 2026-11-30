@@ -16,7 +16,18 @@ class LpjModel extends Model
         'id_pengajuan',
         'file_lpj',
         'versi_revisi',
+        'tanggal_pelaksanaan',
+        'lokasi_pelaksanaan',
+        'jumlah_peserta_hadir',
+        'ketua_pelaksana',
+        'bendahara',
+        'ringkasan_pelaksanaan',
+        'kendala_evaluasi',
+        'realisasi_susunan_acara',
+        'total_realisasi',
+        'catatan_penutup',
         'tanggal_unggah',
+        'updated_at',
         'status_verifikasi',
     ];
 

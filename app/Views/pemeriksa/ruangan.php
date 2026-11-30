@@ -69,7 +69,15 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
                 <div class="file-item">
                     <span><?= esc($nodin['nomor_dokumen']) ?> · <?= esc($nodin['tanggal_terbit']) ?></span>
                     <?php if (!empty($nodin['file_dokumen'])): ?>
-                        <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>" class="table-action">Unduh PDF</a>
+                        <div style="display: flex; gap: 6px;">
+                            <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>?mode=preview"
+                               class="table-action js-doc-preview"
+                               data-preview-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>?mode=preview"
+                               data-download-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>"
+                               data-doc-title="Nota Dinas <?= esc($nodin['nomor_dokumen']) ?>"
+                               data-doc-ext="pdf">Lihat</a>
+                            <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>" class="table-action">Unduh PDF</a>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -128,5 +136,7 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
 </div>
 
 <div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+
+<?= view('pemeriksa/_doc_preview_modal') ?>
 
 <?= $this->endSection() ?>

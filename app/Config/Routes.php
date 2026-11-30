@@ -191,6 +191,10 @@ $routes->post('pengaju/sk-dana/pelaksanaan/(:num)', 'Pengaju\SkDanaController::t
 $routes->get('pengaju/lpj', 'Pengaju\LpjController::index', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/lpj/unggah/(:num)', 'Pengaju\LpjController::unggah/$1', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/lpj/simpan/(:num)', 'Pengaju\LpjController::simpan/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/lpj/detail/(:num)', 'Pengaju\LpjController::detail/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/lpj/preview/(:num)', 'Pengaju\LpjController::preview/$1', ['filter' => ['auth', 'role:1']]);
+$routes->get('pengaju/lpj/unduh/(:num)', 'Pengaju\LpjController::unduh/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/lpj/lampiran/hapus/(:num)', 'Pengaju\LpjController::hapusLampiran/$1', ['filter' => ['auth', 'role:1']]);
 $routes->get('pengaju/lpj/selesai/(:num)', 'Pengaju\LpjController::selesai/$1', ['filter' => ['auth', 'role:1']]);
 
 // ==============================
@@ -222,8 +226,11 @@ $routes->post('pemeriksa/ruangan/(:num)/terbitkan-nota-dinas', 'PemeriksaControl
 $routes->get('pemeriksa/dana/(:num)', 'PemeriksaController::dana/$1', ['filter' => ['auth', 'role:3,4']]);
 $routes->post('pemeriksa/dana/(:num)/keputusan', 'PemeriksaController::putusanDana/$1', ['filter' => ['auth', 'role:3,4']]);
 $routes->post('pemeriksa/dana/(:num)/terbitkan-sk', 'PemeriksaController::terbitkanSkDana/$1', ['filter' => ['auth', 'role:3,4']]);
+$routes->post('pemeriksa/dana/(:num)/pencairan', 'PemeriksaController::catatPencairanDana/$1', ['filter' => ['auth', 'role:3,4']]);
 
 $routes->get('pemeriksa/lpj/(:num)', 'PemeriksaController::lpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/lpj/(:num)/preview', 'PemeriksaController::previewLpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/lpj/(:num)/unduh', 'PemeriksaController::unduhLpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
 $routes->post('pemeriksa/lpj/(:num)/keputusan', 'PemeriksaController::putusanLpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
 
 $routes->get('pemeriksa/berkas/(:segment)/(:num)', 'PemeriksaController::berkas/$1/$2', ['filter' => ['auth', 'role:2,3,4']]);

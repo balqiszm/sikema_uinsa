@@ -1238,6 +1238,22 @@ class PengajuanController extends BasePengajuController
             return redirect()->back()->with('error', 'File fisik berkas belum tersedia atau akses ditolak.');
         }
 
+        if ($this->request->getGet('mode') === 'preview') {
+            $ext  = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+            $mime = match ($ext) {
+                'pdf'  => 'application/pdf',
+                'jpg', 'jpeg' => 'image/jpeg',
+                'png'  => 'image/png',
+                default => null,
+            };
+            if ($mime !== null) {
+                return $this->response
+                    ->setHeader('Content-Type', $mime)
+                    ->setHeader('Content-Disposition', 'inline; filename="' . str_replace('"', '', $downloadName) . '"')
+                    ->setBody((string) file_get_contents($fullPath));
+            }
+        }
+
         return $this->response->download($fullPath, null)->setFileName($downloadName);
     }
 

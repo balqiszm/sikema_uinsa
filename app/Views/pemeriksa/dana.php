@@ -40,15 +40,56 @@ $statusClass = match ($dana['status_pemeriksaan']) {
             <dt>Anggaran RAB</dt><dd>Rp <?= number_format((float) $dana['total_anggaran'], 0, ',', '.') ?></dd>
             <dt>Nominal Diajukan</dt><dd><strong>Rp <?= number_format((float) $dana['nominal'], 0, ',', '.') ?></strong></dd>
             <dt>Status RAB</dt><dd><?= esc($dana['status_kesesuaian'] ?: '-') ?></dd>
+            <dt>Status Pencairan</dt>
+            <dd>
+                <span class="status-badge <?= ($dana['status_pencairan'] ?? '') === 'Cair' ? 'disetujui' : 'diproses' ?>">
+                    <?= esc($dana['status_pencairan'] ?? 'Belum Cair') ?>
+                </span>
+                <?php if (!empty($dana['tanggal_pencairan'])): ?>
+                    · <?= esc($dana['tanggal_pencairan']) ?>
+                <?php endif; ?>
+            </dd>
             <dt>Pemeriksa</dt><dd><?= esc(session()->get('nama_role') ?? '-') ?></dd>
         </dl>
         <div class="review-copy">
             <h4>Konsep Kegiatan</h4>
             <p><?= nl2br(esc($dana['deskripsi_konsep'] ?: 'Belum diisi.')) ?></p>
         </div>
-        <p class="review-files">
-            <a href="<?= base_url('pemeriksa/proposal/' . (int) $dana['id_pengajuan']) ?>" class="table-action">Lihat Proposal dan Riwayat Kegiatan</a>
-        </p>
+        <div class="review-files">
+            <h4>Dokumen Proposal &amp; Pendukung</h4>
+            <?php if (!empty($proposalFile)): ?>
+                <div class="file-item">
+                    <span>Proposal v<?= (int) $proposalFile['versi_revisi'] ?></span>
+                    <div style="display: flex; gap: 6px;">
+                        <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposalFile['id_proposal']) ?>?mode=preview"
+                           class="table-action js-doc-preview"
+                           data-preview-url="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposalFile['id_proposal']) ?>?mode=preview"
+                           data-download-url="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposalFile['id_proposal']) ?>"
+                           data-doc-title="Proposal v<?= (int) $proposalFile['versi_revisi'] ?>"
+                           data-doc-ext="pdf">Lihat</a>
+                        <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposalFile['id_proposal']) ?>" class="table-action">Unduh PDF</a>
+                    </div>
+                </div>
+            <?php endif; ?>
+            <?php foreach ($documents ?? [] as $document): ?>
+                <?php $docExt = strtolower(pathinfo((string) $document['nama_file'], PATHINFO_EXTENSION)); ?>
+                <div class="file-item">
+                    <span><?= esc($document['nama_file']) ?></span>
+                    <div style="display: flex; gap: 6px;">
+                        <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>?mode=preview"
+                           class="table-action js-doc-preview"
+                           data-preview-url="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>?mode=preview"
+                           data-download-url="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>"
+                           data-doc-title="<?= esc($document['nama_file']) ?>"
+                           data-doc-ext="<?= esc($docExt) ?>">Lihat</a>
+                        <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>" class="table-action">Unduh</a>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+            <p style="margin-top: 8px;">
+                <a href="<?= base_url('pemeriksa/proposal/' . (int) $dana['id_pengajuan']) ?>" class="table-action">Lihat Detail Proposal &amp; Riwayat</a>
+            </p>
+        </div>
     </section>
     <section class="detail-card">
         <h3>Rincian RAB</h3>
@@ -106,8 +147,38 @@ $statusClass = match ($dana['status_pemeriksaan']) {
             <p>Nomor <?= esc($sk['nomor_dokumen']) ?> · <?= esc($sk['tanggal_terbit']) ?></p>
         </div>
         <?php if (!empty($sk['file_dokumen'])): ?>
-            <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="secondary-button">Unduh PDF</a>
+            <div style="display: flex; gap: 8px;">
+                <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>?mode=preview"
+                   class="secondary-button js-doc-preview"
+                   data-preview-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>?mode=preview"
+                   data-download-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>"
+                   data-doc-title="SK <?= esc($sk['nomor_dokumen']) ?>"
+                   data-doc-ext="pdf">Lihat</a>
+                <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="secondary-button">Unduh PDF</a>
+            </div>
         <?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($canRecordDisbursement)): ?>
+    <section class="detail-card review-action-card">
+        <h3>Catat Pencairan Dana</h3>
+        <p class="review-hint">Catat tanggal dan nominal pencairan setelah dana disetujui agar pengaju dapat melanjutkan ke tahap Pelaksanaan.</p>
+        <form action="<?= base_url('pemeriksa/dana/' . (int) $dana['id_dana'] . '/pencairan') ?>" method="post" class="review-form">
+            <?= csrf_field() ?>
+            <label for="tanggal_pencairan">Tanggal Pencairan</label>
+            <input id="tanggal_pencairan" type="date" name="tanggal_pencairan" value="<?= esc(old('tanggal_pencairan', date('Y-m-d'))) ?>" required>
+            <label for="nominal_pencairan">Nominal Pencairan (Rp)</label>
+            <input id="nominal_pencairan" type="number" step="0.01" min="1" name="nominal" value="<?= esc(old('nominal', (float) $dana['nominal'])) ?>" required>
+            <div class="form-actions"><button type="submit" class="primary-button">Catat Pencairan Dana</button></div>
+        </form>
+    </section>
+<?php elseif (($dana['status_pencairan'] ?? '') === 'Cair'): ?>
+    <div class="info-banner">
+        <div>
+            <strong>Dana telah dicairkan</strong>
+            <p>Rp <?= number_format((float) $dana['nominal'], 0, ',', '.') ?> · Tanggal <?= esc($dana['tanggal_pencairan'] ?: '-') ?></p>
+        </div>
     </div>
 <?php endif; ?>
 
@@ -137,5 +208,7 @@ $statusClass = match ($dana['status_pemeriksaan']) {
 </div>
 
 <div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+
+<?= view('pemeriksa/_doc_preview_modal') ?>
 
 <?= $this->endSection() ?>

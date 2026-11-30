@@ -63,6 +63,8 @@ Kegiatan Selesai
 
 <div class="form-actions" style="margin-top: 18px;">
     <a href="<?= base_url('pengaju/lpj') ?>" class="secondary-button">← Kembali ke Daftar LPJ</a>
+    <a href="<?= base_url('pengaju/lpj/preview/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button">Preview Dokumen LPJ</a>
+    <a href="<?= base_url('pengaju/lpj/unduh/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button">↓ Unduh PDF LPJ</a>
     <a href="<?= base_url('pengaju/kegiatan/detail/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">Lihat Detail Tracking</a>
 </div>
 

@@ -80,7 +80,8 @@ Status SK, Dana &amp; Pelaksanaan
                 <?php if ($sk): ?>
                     <strong><?= esc($sk['nomor_dokumen']) ?></strong> (<?= esc($sk['tanggal_terbit']) ?>)
                     <?php if (!empty($sk['file_dokumen'])): ?>
-                        <div style="margin-top: 4px;">
+                        <div style="margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap;">
+                            <a href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat SK</a>
                             <a href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="table-action" style="text-decoration: none;">Unduh SK</a>
                         </div>
                     <?php endif; ?>
@@ -94,7 +95,8 @@ Status SK, Dana &amp; Pelaksanaan
                 <?php if ($nodin): ?>
                     <strong><?= esc($nodin['nomor_dokumen']) ?></strong> (<?= esc($nodin['tanggal_terbit']) ?>)
                     <?php if (!empty($nodin['file_dokumen'])): ?>
-                        <div style="margin-top: 4px;">
+                        <div style="margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap;">
+                            <a href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat Nota Dinas</a>
                             <a href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>" class="table-action" style="text-decoration: none;">Unduh Nota Dinas</a>
                         </div>
                     <?php endif; ?>

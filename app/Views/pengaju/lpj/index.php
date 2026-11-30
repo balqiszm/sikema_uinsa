@@ -8,7 +8,7 @@ LPJ Kegiatan
 
 <div class="page-heading">
     <h1>Laporan Pertanggungjawaban (LPJ)</h1>
-    <p>Unggah dokumen LPJ pasca-kegiatan, pantau status verifikasi, atau unggah ulang jika ada revisi.</p>
+    <p>Buat laporan pelaksanaan, isi realisasi anggaran, simpan draft, atau kirim LPJ untuk diverifikasi.</p>
 </div>
 
 <?php if (session()->has('error')): ?>
@@ -29,6 +29,7 @@ LPJ Kegiatan
         $tabs = [
             'semua'    => 'Semua',
             'belum'    => 'Menunggu LPJ',
+            'draft'    => 'Draft',
             'diproses' => 'Dalam Pemeriksaan',
             'revisi'   => 'Perlu Revisi',
             'selesai'  => 'Disetujui / Selesai',
@@ -78,6 +79,7 @@ LPJ Kegiatan
                 <tr>
                     <th>Kegiatan</th>
                     <th>Verifikator LPJ</th>
+                    <th>Anggaran / Realisasi</th>
                     <th>Versi</th>
                     <th>Status LPJ</th>
                     <th>Aksi</th>
@@ -86,7 +88,7 @@ LPJ Kegiatan
             <tbody>
                 <?php if (empty($items)): ?>
                     <tr>
-                        <td colspan="5" style="text-align: center; color: #7b8798;">
+                        <td colspan="6" style="text-align: center; color: #7b8798;">
                             Belum ada kegiatan yang siap untuk pelaporan LPJ pada kategori ini.
                         </td>
                     </tr>
@@ -99,7 +101,7 @@ LPJ Kegiatan
                         $badgeClass = match ($st) {
                             'Disetujui'    => 'disetujui',
                             'Perlu Revisi' => 'revisi',
-                            'Menunggu LPJ' => 'draft',
+                            'Menunggu LPJ', 'Draft' => 'draft',
                             'Ditolak'      => 'ditolak',
                             default        => 'diproses',
                         };
@@ -112,6 +114,12 @@ LPJ Kegiatan
                                 </div>
                             </td>
                             <td><?= esc($it['verifikator']) ?></td>
+                            <td>
+                                <div>RAB: Rp <?= number_format((float) ($k['total_anggaran'] ?? 0), 0, ',', '.') ?></div>
+                                <div style="font-size: 10px; color: var(--text-muted);">
+                                    Realisasi: <?= $lpj ? 'Rp ' . number_format((float) ($lpj['total_realisasi'] ?? 0), 0, ',', '.') : '-' ?>
+                                </div>
+                            </td>
                             <td><?= $lpj ? 'v' . (int) $lpj['versi_revisi'] : '-' ?></td>
                             <td>
                                 <span class="status-badge <?= $badgeClass ?>">
@@ -119,19 +127,41 @@ LPJ Kegiatan
                                 </span>
                             </td>
                             <td>
-                                <?php if ($st === 'Disetujui'): ?>
-                                    <a href="<?= base_url('pengaju/lpj/selesai/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
-                                        Lihat Ringkasan
-                                    </a>
-                                <?php elseif ($st === 'Perlu Revisi'): ?>
-                                    <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none; border-color: #fca5a5; color: #b91c1c;">
-                                        Unggah Revisi LPJ
-                                    </a>
-                                <?php else: ?>
-                                    <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
-                                        <?= $lpj ? 'Perbarui / Lihat' : 'Unggah LPJ' ?>
-                                    </a>
-                                <?php endif; ?>
+                                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                    <?php if ($st === 'Disetujui'): ?>
+                                        <a href="<?= base_url('pengaju/lpj/selesai/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Ringkasan
+                                        </a>
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Preview
+                                        </a>
+                                    <?php elseif ($st === 'Perlu Revisi'): ?>
+                                        <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none; border-color: #fca5a5; color: #b91c1c;">
+                                            Perbaiki Revisi
+                                        </a>
+                                        <a href="<?= base_url('pengaju/lpj/detail/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Detail
+                                        </a>
+                                    <?php elseif ($st === 'Draft'): ?>
+                                        <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Edit Draft
+                                        </a>
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Preview
+                                        </a>
+                                    <?php elseif ($lpj): ?>
+                                        <a href="<?= base_url('pengaju/lpj/detail/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Lihat Detail
+                                        </a>
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Preview
+                                        </a>
+                                    <?php else: ?>
+                                        <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Buat LPJ
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

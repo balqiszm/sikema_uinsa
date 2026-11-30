@@ -33,11 +33,13 @@ $uri = uri_string();
         </div>
 
         <nav class="sidebar-nav">
+<?php if (!in_array($roleId, [2, 3, 4], true)): ?>
             <a href="<?= base_url('dashboard') ?>"
                 class="nav-link <?= $uri === 'dashboard' ? 'active' : '' ?>">
                 <span class="nav-icon">⌂</span>
                 <span>Beranda</span>
             </a>
+<?php endif; ?>
 
 <?php if ($roleId === 1): ?>
             <a href="<?= base_url('pengaju/peminjaman') ?>"
@@ -82,7 +84,7 @@ $uri = uri_string();
 
 <?php if (in_array($roleId, [2, 3, 4], true)): ?>
             <a href="<?= base_url('pemeriksa') ?>"
-                class="nav-link <?= $uri === 'pemeriksa' ? 'active' : '' ?>">
+                class="nav-link <?= ($uri === 'pemeriksa' || $uri === 'dashboard') ? 'active' : '' ?>">
                 <span class="nav-icon">⌂</span>
                 <span>Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?></span>
             </a>

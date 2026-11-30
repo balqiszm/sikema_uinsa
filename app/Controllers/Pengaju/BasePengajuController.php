@@ -280,4 +280,55 @@ abstract class BasePengajuController extends BaseController
             'size_kb'       => round($file->getSizeByUnit('kb'), 2),
         ];
     }
+
+    /**
+     * Validasi dan simpan lampiran LPJ (PDF atau gambar JPG/PNG untuk dokumentasi/nota).
+     *
+     * @return array{ok: bool, error?: string, path?: string, original_name?: string, size_kb?: float}
+     */
+    protected function storeUploadedLpjAttachment(?UploadedFile $file, string $subDir = 'lpj_pendukung', int $maxMb = 10): array
+    {
+        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return ['ok' => false, 'error' => 'Tidak ada file yang dipilih.'];
+        }
+
+        if (!$file->isValid()) {
+            return ['ok' => false, 'error' => 'Gagal mengunggah file: ' . $file->getErrorString()];
+        }
+
+        $ext  = strtolower($file->getClientExtension());
+        $mime = strtolower((string) $file->getMimeType());
+        $allowedExt  = ['pdf', 'jpg', 'jpeg', 'png'];
+        $allowedMime = [
+            'application/pdf',
+            'application/x-pdf',
+            'application/octet-stream',
+            'image/jpeg',
+            'image/jpg',
+            'image/png',
+        ];
+        if (!in_array($ext, $allowedExt, true) || !in_array($mime, $allowedMime, true)) {
+            return ['ok' => false, 'error' => 'Lampiran "' . $file->getClientName() . '" harus berformat PDF, JPG, atau PNG.'];
+        }
+
+        $maxBytes = $maxMb * 1024 * 1024;
+        if ($file->getSize() > $maxBytes) {
+            return ['ok' => false, 'error' => 'Ukuran berkas "' . $file->getClientName() . '" maksimal ' . $maxMb . ' MB.'];
+        }
+
+        $targetDir = WRITEPATH . 'uploads/' . trim($subDir, '/');
+        if (!is_dir($targetDir)) {
+            mkdir($targetDir, 0775, true);
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($targetDir, $newName);
+
+        return [
+            'ok'            => true,
+            'path'          => 'uploads/' . trim($subDir, '/') . '/' . $newName,
+            'original_name' => $file->getClientName(),
+            'size_kb'       => round($file->getSizeByUnit('kb'), 2),
+        ];
+    }
 }

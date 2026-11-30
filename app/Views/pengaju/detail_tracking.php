@@ -204,9 +204,14 @@ if ($isSelesai) {
             <dt>Proposal</dt>
             <dd>
                 <?php if ($proposal): ?>
-                    <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" style="color: var(--green-dark); font-weight: 700;">
-                        Unduh Proposal (v<?= (int) $proposal['versi_revisi'] ?>)
-                    </a>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">
+                            Lihat (v<?= (int) $proposal['versi_revisi'] ?>)
+                        </a>
+                        <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" style="color: var(--green-dark); font-weight: 700;">
+                            Unduh Proposal
+                        </a>
+                    </div>
                 <?php else: ?>
                     -
                 <?php endif; ?>
@@ -231,7 +236,10 @@ if ($isSelesai) {
                     <?php foreach ($pendukung as $dok): ?>
                         <div class="file-item">
                             <span><?= esc($dok['nama_file']) ?></span>
-                            <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
+                            <div style="display: flex; gap: 6px;">
+                                <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat</a>
+                                <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </div>

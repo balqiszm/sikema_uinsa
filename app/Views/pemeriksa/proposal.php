@@ -54,18 +54,35 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
         <div class="review-files">
             <h4>Proposal dan Dokumen Pendukung</h4>
             <?php if ($proposal): ?>
-                <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" class="file-item">
-                    Proposal v<?= (int) $proposal['versi_revisi'] ?> · <?= esc($proposal['tanggal_unggah']) ?>
-                    <span class="table-action">Unduh PDF</span>
-                </a>
+                <div class="file-item">
+                    <span>Proposal v<?= (int) $proposal['versi_revisi'] ?> · <?= esc($proposal['tanggal_unggah']) ?></span>
+                    <div style="display: flex; gap: 6px;">
+                        <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>?mode=preview"
+                           class="table-action js-doc-preview"
+                           data-preview-url="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>?mode=preview"
+                           data-download-url="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>"
+                           data-doc-title="Proposal v<?= (int) $proposal['versi_revisi'] ?>"
+                           data-doc-ext="pdf">Lihat</a>
+                        <a href="<?= base_url('pemeriksa/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" class="table-action">Unduh PDF</a>
+                    </div>
+                </div>
             <?php else: ?>
                 <p class="empty-state">Belum ada file proposal.</p>
             <?php endif; ?>
             <?php foreach ($documents as $document): ?>
-                <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>" class="file-item">
-                    <?= esc($document['nama_file']) ?>
-                    <span class="table-action">Unduh</span>
-                </a>
+                <?php $docExt = strtolower(pathinfo((string) $document['nama_file'], PATHINFO_EXTENSION)); ?>
+                <div class="file-item">
+                    <span><?= esc($document['nama_file']) ?></span>
+                    <div style="display: flex; gap: 6px;">
+                        <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>?mode=preview"
+                           class="table-action js-doc-preview"
+                           data-preview-url="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>?mode=preview"
+                           data-download-url="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>"
+                           data-doc-title="<?= esc($document['nama_file']) ?>"
+                           data-doc-ext="<?= esc($docExt) ?>">Lihat</a>
+                        <a href="<?= base_url('pemeriksa/berkas/pendukung/' . (int) $document['id_dokumen']) ?>" class="table-action">Unduh</a>
+                    </div>
+                </div>
             <?php endforeach; ?>
         </div>
         <?php if ($room): ?>
@@ -153,7 +170,15 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
             <p>Nomor <?= esc($sk['nomor_dokumen']) ?> · <?= esc($sk['tanggal_terbit']) ?></p>
         </div>
         <?php if (!empty($sk['file_dokumen'])): ?>
-            <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="secondary-button">Unduh PDF</a>
+            <div style="display: flex; gap: 8px;">
+                <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>?mode=preview"
+                   class="secondary-button js-doc-preview"
+                   data-preview-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>?mode=preview"
+                   data-download-url="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>"
+                   data-doc-title="SK <?= esc($sk['nomor_dokumen']) ?>"
+                   data-doc-ext="pdf">Lihat</a>
+                <a href="<?= base_url('pemeriksa/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>" class="secondary-button">Unduh PDF</a>
+            </div>
         <?php endif; ?>
     </div>
 <?php endif; ?>
@@ -184,5 +209,7 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
 </div>
 
 <div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+
+<?= view('pemeriksa/_doc_preview_modal') ?>
 
 <?= $this->endSection() ?>
