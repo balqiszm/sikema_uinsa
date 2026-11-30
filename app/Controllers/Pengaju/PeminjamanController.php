@@ -193,6 +193,9 @@ class PeminjamanController extends BasePengajuController
             if (!$prop) {
                 return redirect()->back()->withInput()->with('errors', ['Proposal tidak ditemukan.']);
             }
+            if ($prop['status_pengajuan'] !== 'Disetujui') {
+                return redirect()->back()->withInput()->with('errors', ['Peminjaman ruangan hanya dapat dikaitkan dengan proposal yang berstatus Disetujui.']);
+            }
         }
 
         $validationError = $this->roomBookingValidationError(

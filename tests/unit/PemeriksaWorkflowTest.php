@@ -52,4 +52,16 @@ final class PemeriksaWorkflowTest extends CIUnitTestCase
         $this->assertSame(4, PemeriksaWorkflow::lpjReviewerRole('UKM Universitas'));
         $this->assertNull(PemeriksaWorkflow::lpjReviewerRole('Unknown'));
     }
+
+    public function testProposalSkIssuerMatchesFinalReviewerRole(): void
+    {
+        $this->assertSame(3, PemeriksaWorkflow::proposalSkIssuerRole('HIMA'));
+        $this->assertSame(3, PemeriksaWorkflow::proposalSkIssuerRole('UKM Fakultas'));
+        $this->assertSame(3, PemeriksaWorkflow::proposalSkIssuerRole('DEMA Fakultas'));
+        $this->assertSame(4, PemeriksaWorkflow::proposalSkIssuerRole('UKM Universitas'));
+        $this->assertSame(4, PemeriksaWorkflow::proposalSkIssuerRole('DEMA Universitas'));
+        $this->assertNull(PemeriksaWorkflow::proposalSkIssuerRole('Unknown'));
+        $this->assertContains('HIMA', PemeriksaWorkflow::VALID_ORG_TYPES);
+        $this->assertCount(5, PemeriksaWorkflow::VALID_ORG_TYPES);
+    }
 }

@@ -87,7 +87,7 @@ $statusClass = match ($dana['status_pemeriksaan']) {
 <?php if ($canIssueSk): ?>
     <section class="detail-card review-action-card">
         <h3>Penerbitan SK Dana</h3>
-        <p class="review-hint">SK dapat diterbitkan Wakil Rektor setelah pengajuan dana disetujui.</p>
+        <p class="review-hint">SK dapat diterbitkan oleh pemeriksa dana yang berwenang setelah pengajuan dana disetujui.</p>
         <form action="<?= base_url('pemeriksa/dana/' . (int) $dana['id_dana'] . '/terbitkan-sk') ?>" method="post" enctype="multipart/form-data" class="review-form">
             <?= csrf_field() ?>
             <label for="nomor_dokumen">Nomor SK</label>

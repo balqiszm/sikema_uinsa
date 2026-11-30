@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\PemeriksaWorkflow;
 
 class TambahOrganisasiController extends BaseController
 {
@@ -20,9 +21,10 @@ class TambahOrganisasiController extends BaseController
 
     public function simpan()
     {
+        $validOrgTypes = implode(',', PemeriksaWorkflow::VALID_ORG_TYPES);
         $rules = [
             'nama_organisasi' => 'required',
-            'jenis_organisasi' => 'required',
+            'jenis_organisasi' => 'required|in_list[' . $validOrgTypes . ']',
             'status_aktif' => 'required',
         ];
 
@@ -84,9 +86,10 @@ class TambahOrganisasiController extends BaseController
                 ->with('error', 'Unit organisasi tidak ditemukan.');
         }
 
+        $validOrgTypes = implode(',', PemeriksaWorkflow::VALID_ORG_TYPES);
         $rules = [
             'nama_organisasi' => 'required',
-            'jenis_organisasi' => 'required',
+            'jenis_organisasi' => 'required|in_list[' . $validOrgTypes . ']',
             'status_aktif' => 'required',
         ];
 

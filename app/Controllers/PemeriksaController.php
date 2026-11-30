@@ -294,7 +294,7 @@ class PemeriksaController extends BaseController
             'decisions'  => $decisions,
             'history'    => $history,
             'canReview'  => in_array($dana['status_pemeriksaan'], ['Diajukan', 'Diproses'], true),
-            'canIssueSk' => (int) session()->get('id_role') === 4
+            'canIssueSk' => PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) === (int) session()->get('id_role')
                 && $dana['status_pemeriksaan'] === 'Disetujui'
                 && !$sk,
             'sk'         => $sk,
@@ -394,13 +394,13 @@ class PemeriksaController extends BaseController
 
     public function terbitkanSkProposal(int $id)
     {
+        $roleId = (int) session()->get('id_role');
         $pengajuan = $this->getProposal($id);
-        if (!$pengajuan || !PemeriksaWorkflow::canViewProposal(4, $pengajuan['jenis_organisasi'])
-            || (int) session()->get('id_role') !== 4
+        if (!$pengajuan || PemeriksaWorkflow::proposalSkIssuerRole((string) $pengajuan['jenis_organisasi']) !== $roleId
             || $pengajuan['status_pengajuan'] !== 'Disetujui'
         ) {
             return redirect()->to(base_url('pemeriksa/tugas'))
-                ->with('error', 'SK proposal hanya dapat diterbitkan Wakil Rektor untuk proposal yang telah disetujui.');
+                ->with('error', 'SK proposal hanya dapat diterbitkan oleh pemeriksa akhir yang berwenang setelah proposal disetujui.');
         }
 
         $existing = \Config\Database::connect()->table('nodin_sk')
@@ -424,13 +424,13 @@ class PemeriksaController extends BaseController
 
     public function terbitkanSkDana(int $id)
     {
+        $roleId = (int) session()->get('id_role');
         $dana = $this->getFund($id);
-        if (!$dana || (int) session()->get('id_role') !== 4
-            || PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) !== 4
+        if (!$dana || PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) !== $roleId
             || $dana['status_pemeriksaan'] !== 'Disetujui'
         ) {
             return redirect()->to(base_url('pemeriksa/tugas'))
-                ->with('error', 'SK dana hanya dapat diterbitkan Wakil Rektor untuk pengajuan dana yang telah disetujui.');
+                ->with('error', 'SK dana hanya dapat diterbitkan oleh pemeriksa dana yang berwenang setelah pengajuan dana disetujui.');
         }
 
         $existing = \Config\Database::connect()->table('nodin_sk')
@@ -1194,9 +1194,9 @@ class PemeriksaController extends BaseController
 
     private function canIssueProposalSk(array $proposal, ?array $existingSk): bool
     {
-        return (int) session()->get('id_role') === 4
-            && $proposal['status_pengajuan'] === 'Disetujui'
-            && PemeriksaWorkflow::canViewProposal(4, (string) $proposal['jenis_organisasi'])
+        $roleId = (int) session()->get('id_role');
+        return $proposal['status_pengajuan'] === 'Disetujui'
+            && PemeriksaWorkflow::proposalSkIssuerRole((string) $proposal['jenis_organisasi']) === $roleId
             && !$existingSk;
     }
 

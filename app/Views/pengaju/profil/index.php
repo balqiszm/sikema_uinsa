@@ -7,8 +7,13 @@ Profil Saya
 <?= $this->section('content') ?>
 
 <div class="page-heading">
-    <h1>Profil Saya</h1>
-    <p>Perbarui nama, nomor WhatsApp, atau kata sandi akun Anda.</p>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+        <div>
+            <h1>Profil Saya</h1>
+            <p>Informasi akun dan unit organisasi pengaju yang terdaftar pada SI-KEMA.</p>
+        </div>
+        <a href="<?= base_url('pengaju/profil/edit') ?>" class="primary-button">Edit Profil</a>
+    </div>
 </div>
 
 <?php if (session()->has('success')): ?>
@@ -19,46 +24,40 @@ Profil Saya
     <div class="alert-danger"><?= esc(session('error')) ?></div>
 <?php endif; ?>
 
-<?php if (session()->has('errors')): ?>
-    <div class="alert-danger">
-        <?php foreach (session('errors') as $error): ?>
-            <p><?= esc($error) ?></p>
-        <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
-<div class="account-table-card" style="max-width: 760px;">
-    <form action="<?= base_url('pengaju/profil') ?>" method="post" class="review-form">
-        <?= csrf_field() ?>
-
-        <h3>Informasi Akun</h3>
-        <label for="nama">Nama</label>
-        <input id="nama" name="nama" type="text" maxlength="150" value="<?= esc(old('nama', $akun['nama'])) ?>" required>
-
-        <label for="username_email">Email</label>
-        <input id="username_email" type="email" value="<?= esc($akun['username_email']) ?>" readonly>
-        <p class="review-hint">Email, peran, dan organisasi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
-
-        <label for="no_whatsapp">Nomor WhatsApp</label>
-        <input id="no_whatsapp" name="no_whatsapp" type="tel" maxlength="25" value="<?= esc(old('no_whatsapp', $akun['no_whatsapp'] ?? '')) ?>" placeholder="Contoh: 081234567890">
-
-        <hr style="border: 0; border-top: 1px solid var(--border); margin: 12px 0;">
-        <h3>Ganti Kata Sandi (opsional)</h3>
-        <p class="review-hint">Kosongkan bagian ini jika tidak ingin mengganti kata sandi.</p>
-
-        <label for="password_lama">Kata sandi saat ini</label>
-        <input id="password_lama" name="password_lama" type="password" autocomplete="current-password">
-
-        <label for="password_baru">Kata sandi baru</label>
-        <input id="password_baru" name="password_baru" type="password" minlength="8" autocomplete="new-password">
-
-        <label for="password_konfirmasi">Konfirmasi kata sandi baru</label>
-        <input id="password_konfirmasi" name="password_konfirmasi" type="password" minlength="8" autocomplete="new-password">
-
-        <div class="form-actions">
-            <button type="submit" class="primary-button">Simpan Profil</button>
+<div class="proposal-card" style="max-width: 760px;">
+    <h3 style="margin-bottom: 18px;">Informasi Akun</h3>
+    <div class="detail-grid-2" style="gap: 16px;">
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Nama Lengkap</span>
+            <p style="font-weight: 600; margin-top: 4px;"><?= esc($akun['nama']) ?></p>
         </div>
-    </form>
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Email</span>
+            <p style="font-weight: 600; margin-top: 4px;"><?= esc($akun['username_email']) ?></p>
+        </div>
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Nomor WhatsApp</span>
+            <p style="font-weight: 600; margin-top: 4px;"><?= esc($akun['no_whatsapp'] ?: '-') ?></p>
+        </div>
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Status Akun</span>
+            <p style="margin-top: 4px;"><span class="status-badge disetujui"><?= esc($akun['status_akun'] ?? 'Aktif') ?></span></p>
+        </div>
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Peran</span>
+            <p style="font-weight: 600; margin-top: 4px;"><?= esc($pengaju['nama_role'] ?? 'Pengaju') ?></p>
+        </div>
+        <div>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Unit Organisasi</span>
+            <p style="font-weight: 600; margin-top: 4px;">
+                <?= esc($pengaju['nama_organisasi'] ?? '-') ?>
+                <?php if (!empty($pengaju['jenis_organisasi'])): ?>
+                    (<?= esc($pengaju['jenis_organisasi']) ?>)
+                <?php endif; ?>
+            </p>
+        </div>
+    </div>
+    <p class="review-hint" style="margin-top: 20px;">Email, peran, dan unit organisasi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
 </div>
 
 <?= $this->endSection() ?>

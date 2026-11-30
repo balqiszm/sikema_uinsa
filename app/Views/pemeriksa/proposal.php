@@ -134,7 +134,7 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
 <?php if ($canIssueSk): ?>
     <section class="detail-card review-action-card">
         <h3>Penerbitan SK</h3>
-        <p class="review-hint">Wakil Rektor dapat menerbitkan SK setelah proposal disetujui.</p>
+        <p class="review-hint">Pemeriksa akhir yang berwenang dapat menerbitkan SK setelah proposal disetujui.</p>
         <form action="<?= base_url('pemeriksa/proposal/' . (int) $pengajuan['id_pengajuan'] . '/terbitkan-sk') ?>" method="post" enctype="multipart/form-data" class="review-form">
             <?= csrf_field() ?>
             <label for="nomor_dokumen">Nomor SK</label>

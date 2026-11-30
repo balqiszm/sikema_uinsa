@@ -23,6 +23,23 @@ class ProfilController extends BasePengajuController
         ]);
     }
 
+    public function edit()
+    {
+        $pengaju = $this->getCurrentPengaju();
+        $idPengguna = (int) session()->get('id_pengguna');
+        $akun = (new PenggunaModel())->find($idPengguna);
+
+        if (!$pengaju || !$akun || (int) $akun['id_role'] !== 1) {
+            return redirect()->to(base_url('dashboard'))
+                ->with('error', 'Profil pengaju tidak ditemukan.');
+        }
+
+        return view('pengaju/profil/edit', [
+            'pengaju' => $pengaju,
+            'akun'    => $akun,
+        ]);
+    }
+
     public function update()
     {
         $idPengguna = (int) session()->get('id_pengguna');

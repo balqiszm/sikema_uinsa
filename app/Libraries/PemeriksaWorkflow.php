@@ -4,6 +4,14 @@ namespace App\Libraries;
 
 final class PemeriksaWorkflow
 {
+    public const VALID_ORG_TYPES = [
+        'HIMA',
+        'UKM Fakultas',
+        'DEMA Fakultas',
+        'UKM Universitas',
+        'DEMA Universitas',
+    ];
+
     /**
      * @return list<int>
      */
@@ -87,6 +95,15 @@ final class PemeriksaWorkflow
         return match ($organizationType) {
             'HIMA' => 2,
             'UKM Fakultas', 'DEMA Fakultas' => 3,
+            'UKM Universitas', 'DEMA Universitas' => 4,
+            default => null,
+        };
+    }
+
+    public static function proposalSkIssuerRole(string $organizationType): ?int
+    {
+        return match ($organizationType) {
+            'HIMA', 'UKM Fakultas', 'DEMA Fakultas' => 3,
             'UKM Universitas', 'DEMA Universitas' => 4,
             default => null,
         };
