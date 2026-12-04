@@ -27,139 +27,79 @@ class PengajuanController extends BasePengajuController
         $statusFilter = in_array($statusFilter, ['draft', 'diproses', 'revisi', 'disetujui', 'selesai', 'ditolak'], true)
             ? $statusFilter
             : 'semua';
-        $serviceFilter = strtolower(trim((string) $this->request->getGet('layanan')));
-        $serviceFilter = in_array($serviceFilter, ['proposal', 'ruangan'], true) ? $serviceFilter : 'semua';
         $search = trim((string) $this->request->getGet('q'));
 
         $db = \Config\Database::connect();
         $items = [];
 
-        if ($serviceFilter !== 'ruangan') {
-            $proposalBuilder = $db->table('pengajuan_kegiatan pk')
-                ->select(
-                    'pk.*, rab.total_anggaran, ' .
-                    '(SELECT l.status_verifikasi FROM lpj l WHERE l.id_pengajuan = pk.id_pengajuan ' .
-                    'ORDER BY l.versi_revisi DESC, l.id_lpj DESC LIMIT 1) AS lpj_status',
-                    false
-                )
-                ->join('rab', 'rab.id_pengajuan = pk.id_pengajuan', 'left')
-                ->where('pk.id_organisasi', (int) $pengaju['id_organisasi']);
+        $proposalBuilder = $db->table('pengajuan_kegiatan pk')
+            ->select(
+                'pk.*, ' .
+                '(SELECT l.status_verifikasi FROM lpj l WHERE l.id_pengajuan = pk.id_pengajuan ' .
+                'ORDER BY l.versi_revisi DESC, l.id_lpj DESC LIMIT 1) AS lpj_status',
+                false
+            )
+            ->where('pk.id_organisasi', (int) $pengaju['id_organisasi']);
 
-            if ($search !== '') {
-                $proposalBuilder->groupStart()
-                    ->like('pk.nama_kegiatan', $search)
-                    ->orLike('pk.kode_pengajuan', $search)
-                    ->groupEnd();
-            }
-
-            foreach ($proposalBuilder
-                ->orderBy('pk.created_at', 'DESC')
-                ->orderBy('pk.id_pengajuan', 'DESC')
-                ->get()
-                ->getResultArray() as $row
-            ) {
-                $id = (int) $row['id_pengajuan'];
-                $status = ($row['status_pengajuan'] === 'Selesai'
-                    || $row['tahap_saat_ini'] === 'Selesai'
-                    || $row['lpj_status'] === 'Disetujui')
-                    ? 'Selesai'
-                    : $row['status_pengajuan'];
-                $resumeUrl = match ($row['tahap_saat_ini']) {
-                    'Langkah 2: Dokumen' => base_url('pengaju/kegiatan/dokumen/' . $id),
-                    'Langkah 3: Ruangan' => base_url('pengaju/kegiatan/ruangan/' . $id),
-                    'Langkah 4: Review & Submit' => base_url('pengaju/kegiatan/review/' . $id),
-                    default => base_url('pengaju/kegiatan/edit/' . $id),
-                };
-                $items[] = [
-                    'type'           => 'proposal',
-                    'id'             => $id,
-                    'reference'      => $row['kode_pengajuan'],
-                    'name'           => $row['nama_kegiatan'],
-                    'date'           => $row['tanggal_kegiatan'],
-                    'sort_date'      => $row['waktu_submit'] ?: $row['created_at'],
-                    'stage'          => $row['tahap_saat_ini'] ?: '-',
-                    'total_anggaran' => $row['total_anggaran'],
-                    'display_status' => $status,
-                    'service_label'  => 'Proposal',
-                    'url'            => $status === 'Draft'
-                        ? $resumeUrl
-                        : ($status === 'Perlu Revisi'
-                            ? base_url('pengaju/kegiatan/revisi/' . $id)
-                            : base_url('pengaju/kegiatan/detail/' . $id)),
-                ];
-            }
+        if ($search !== '') {
+            $proposalBuilder->groupStart()
+                ->like('pk.nama_kegiatan', $search)
+                ->orLike('pk.kode_pengajuan', $search)
+                ->groupEnd();
         }
 
-        if ($serviceFilter !== 'proposal') {
-            $roomBuilder = $db->table('peminjaman_ruangan pr')
-                ->select(
-                    'pr.*, r.nama_ruangan, pk.nama_kegiatan, pk.kode_pengajuan, ' .
-                    '(SELECT MAX(rs.waktu) FROM riwayat_status rs WHERE rs.id_peminjaman = pr.id_peminjaman) AS activity_at',
-                    false
-                )
-                ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
-                ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = pr.id_pengajuan', 'left')
-                ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'inner')
-                ->where('p.id_organisasi', (int) $pengaju['id_organisasi']);
-
-            if ($search !== '') {
-                $roomBuilder->groupStart()
-                    ->like('pr.kode_peminjaman', $search)
-                    ->orLike('pr.keperluan', $search)
-                    ->orLike('r.nama_ruangan', $search)
-                    ->orLike('pk.nama_kegiatan', $search)
-                    ->orLike('pk.kode_pengajuan', $search)
-                    ->groupEnd();
-            }
-
-            foreach ($roomBuilder
-                ->orderBy('pr.id_peminjaman', 'DESC')
-                ->get()
-                ->getResultArray() as $row
-            ) {
-                $id = (int) $row['id_peminjaman'];
-                $items[] = [
-                    'type'           => 'ruangan',
-                    'id'             => $id,
-                    'reference'      => $row['kode_peminjaman'],
-                    'name'           => $row['nama_kegiatan'] ?: $row['keperluan'],
-                    'date'           => $row['tanggal_pinjam'],
-                    'stage'          => in_array($row['status_peminjaman'], ['Diajukan', 'Diproses', 'Perlu Revisi'], true)
-                        ? 'Fakultas/Akademik'
-                        : '-',
-                    'total_anggaran' => null,
-                    'display_status' => $row['status_peminjaman'],
-                    'service_label'  => 'Peminjaman Ruangan',
-                    'url'            => $row['status_peminjaman'] === 'Perlu Revisi'
-                        ? base_url('pengaju/peminjaman/revisi/' . $id)
-                        : base_url('pengaju/peminjaman/detail/' . $id),
-                    'sort_date'      => $row['activity_at'] ?: $row['tanggal_pinjam'],
-                ];
-            }
+        foreach ($proposalBuilder
+            ->orderBy('COALESCE(pk.waktu_submit, pk.created_at)', 'DESC', false)
+            ->orderBy('pk.id_pengajuan', 'DESC')
+            ->get()
+            ->getResultArray() as $row
+        ) {
+            $id = (int) $row['id_pengajuan'];
+            $status = ($row['status_pengajuan'] === 'Selesai'
+                || $row['tahap_saat_ini'] === 'Selesai'
+                || $row['lpj_status'] === 'Disetujui')
+                ? 'Selesai'
+                : $row['status_pengajuan'];
+            $resumeUrl = match ($row['tahap_saat_ini']) {
+                'Langkah 2: Dokumen' => base_url('pengaju/kegiatan/dokumen/' . $id),
+                'Langkah 3: Ruangan' => base_url('pengaju/kegiatan/ruangan/' . $id),
+                'Langkah 4: Review & Submit' => base_url('pengaju/kegiatan/review/' . $id),
+                default => base_url('pengaju/kegiatan/edit/' . $id),
+            };
+            $items[] = [
+                'type'           => 'proposal',
+                'id'             => $id,
+                'reference'      => $row['kode_pengajuan'],
+                'name'           => $row['nama_kegiatan'],
+                'date'           => $row['waktu_submit'] ?: $row['created_at'],
+                'sort_date'      => $row['waktu_submit'] ?: $row['created_at'],
+                'stage'          => $row['tahap_saat_ini'] ?: '-',
+                'display_status' => $status,
+                'url'            => $status === 'Draft'
+                    ? $resumeUrl
+                    : ($status === 'Perlu Revisi'
+                        ? base_url('pengaju/kegiatan/revisi/' . $id)
+                        : base_url('pengaju/kegiatan/detail/' . $id)),
+            ];
         }
 
         $filtered = array_values(array_filter($items, static function (array $item) use ($statusFilter): bool {
             $status = $item['display_status'];
             return match ($statusFilter) {
-                'draft'     => $item['type'] === 'proposal' && $status === 'Draft',
+                'draft'     => $status === 'Draft',
                 'diproses'  => in_array($status, ['Diajukan', 'Diproses'], true),
                 'revisi'    => $status === 'Perlu Revisi',
                 'disetujui' => $status === 'Disetujui',
                 'selesai'   => $status === 'Selesai',
-                'ditolak'   => in_array($status, ['Ditolak', 'Dibatalkan'], true),
+                'ditolak'   => $status === 'Ditolak',
                 default     => true,
             };
         }));
-        usort($filtered, static fn (array $a, array $b): int => strcmp(
-            (string) ($b['sort_date'] ?? $b['date']),
-            (string) ($a['sort_date'] ?? $a['date'])
-        ));
 
         return view('pengaju/pengajuan_index', [
             'pengaju'      => $pengaju,
             'pengajuan'    => $filtered,
             'statusFilter' => $statusFilter,
-            'serviceFilter' => $serviceFilter,
             'search'       => $search,
         ]);
     }
@@ -272,12 +212,16 @@ class PengajuanController extends BasePengajuController
                 ->with('errors', $this->validator->getErrors());
         }
 
-        [$items, $totalAnggaran, $rabErrors] = $this->parseRabInput($action === 'lanjut');
-
-        if (!empty($rabErrors)) {
-            return redirect()->back()
-                ->withInput()
-                ->with('errors', $rabErrors);
+        $hasRabInput = is_array($this->request->getPost('rab_uraian'));
+        $items       = [];
+        $totalAnggaran = 0.0;
+        if ($hasRabInput) {
+            [$items, $totalAnggaran, $rabErrors] = $this->parseRabInput(false);
+            if (!empty($rabErrors)) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('errors', $rabErrors);
+            }
         }
 
         $pengajuanModel = new PengajuanKegiatanModel();
@@ -321,26 +265,28 @@ class PengajuanController extends BasePengajuController
             $idPengajuan = (int) $pengajuanModel->getInsertID();
         }
 
-        $existingRab = $rabModel->where('id_pengajuan', $idPengajuan)->first();
-        if ($existingRab) {
-            $idRab = (int) $existingRab['id_rab'];
-            $rabModel->update($idRab, [
-                'total_anggaran'    => $totalAnggaran,
-                'status_kesesuaian' => 'Belum Diperiksa',
-            ]);
-            $rabItemModel->where('id_rab', $idRab)->delete();
-        } else {
-            $rabModel->insert([
-                'id_pengajuan'      => $idPengajuan,
-                'total_anggaran'    => $totalAnggaran,
-                'status_kesesuaian' => 'Belum Diperiksa',
-            ]);
-            $idRab = (int) $rabModel->getInsertID();
-        }
+        if ($hasRabInput) {
+            $existingRab = $rabModel->where('id_pengajuan', $idPengajuan)->first();
+            if ($existingRab) {
+                $idRab = (int) $existingRab['id_rab'];
+                $rabModel->update($idRab, [
+                    'total_anggaran'    => $totalAnggaran,
+                    'status_kesesuaian' => 'Belum Diperiksa',
+                ]);
+                $rabItemModel->where('id_rab', $idRab)->delete();
+            } else {
+                $rabModel->insert([
+                    'id_pengajuan'      => $idPengajuan,
+                    'total_anggaran'    => $totalAnggaran,
+                    'status_kesesuaian' => 'Belum Diperiksa',
+                ]);
+                $idRab = (int) $rabModel->getInsertID();
+            }
 
-        foreach ($items as $item) {
-            $item['id_rab'] = $idRab;
-            $rabItemModel->insert($item);
+            foreach ($items as $item) {
+                $item['id_rab'] = $idRab;
+                $rabItemModel->insert($item);
+            }
         }
 
         $db->transComplete();
@@ -417,6 +363,8 @@ class PengajuanController extends BasePengajuController
         $proposalModel = new ProposalModel();
         $dokModel      = new DokumenPendukungModel();
         $errors        = [];
+        $uploadedProp  = null;
+        $uploadedDocs  = [];
 
         $fileProposal = $this->request->getFile('file_proposal');
         if ($fileProposal && $fileProposal->getError() !== UPLOAD_ERR_NO_FILE) {
@@ -424,14 +372,7 @@ class PengajuanController extends BasePengajuController
             if (!$res['ok']) {
                 $errors[] = $res['error'];
             } else {
-                $latest = $proposalModel->where('id_pengajuan', $id)->orderBy('versi_revisi', 'DESC')->first();
-                $versi  = $latest ? ((int) $latest['versi_revisi'] + 1) : 1;
-                $proposalModel->insert([
-                    'id_pengajuan'   => $id,
-                    'file_proposal'  => $res['path'],
-                    'versi_revisi'   => $versi,
-                    'tanggal_unggah' => date('Y-m-d H:i:s'),
-                ]);
+                $uploadedProp = $res;
             }
         }
 
@@ -445,20 +386,53 @@ class PengajuanController extends BasePengajuController
                 if (!$res['ok']) {
                     $errors[] = $res['error'];
                 } else {
-                    $dokModel->insert([
-                        'id_pengajuan'   => $id,
-                        'id_lpj'         => null,
-                        'nama_file'      => mb_substr($res['original_name'], 0, 200),
-                        'path_file'      => $res['path'],
-                        'ukuran_kb'      => $res['size_kb'],
-                        'tanggal_unggah' => date('Y-m-d H:i:s'),
-                    ]);
+                    $uploadedDocs[] = $res;
                 }
             }
         }
 
         if (!empty($errors)) {
+            // Bersihkan file fisik jika ada sebagian file yang terlanjur dipindah sebelum error
+            if ($uploadedProp !== null && is_file(WRITEPATH . $uploadedProp['path'])) {
+                @unlink(WRITEPATH . $uploadedProp['path']);
+            }
+            foreach ($uploadedDocs as $ud) {
+                if (is_file(WRITEPATH . $ud['path'])) {
+                    @unlink(WRITEPATH . $ud['path']);
+                }
+            }
+
             return redirect()->back()->with('errors', $errors);
+        }
+
+        if ($uploadedProp !== null) {
+            $oldProposals = $proposalModel->where('id_pengajuan', $id)->findAll();
+            $maxVersi     = 0;
+            foreach ($oldProposals as $op) {
+                $maxVersi = max($maxVersi, (int) ($op['versi_revisi'] ?? 0));
+                $oldPath  = WRITEPATH . ltrim((string) ($op['file_proposal'] ?? ''), '/\\');
+                if (!empty($op['file_proposal']) && is_file($oldPath)) {
+                    @unlink($oldPath);
+                }
+            }
+            $proposalModel->where('id_pengajuan', $id)->delete();
+            $proposalModel->insert([
+                'id_pengajuan'   => $id,
+                'file_proposal'  => $uploadedProp['path'],
+                'versi_revisi'   => $maxVersi > 0 ? $maxVersi + 1 : 1,
+                'tanggal_unggah' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
+        foreach ($uploadedDocs as $res) {
+            $dokModel->insert([
+                'id_pengajuan'   => $id,
+                'id_lpj'         => null,
+                'nama_file'      => mb_substr($res['original_name'], 0, 200),
+                'path_file'      => $res['path'],
+                'ukuran_kb'      => $res['size_kb'],
+                'tanggal_unggah' => date('Y-m-d H:i:s'),
+            ]);
         }
 
         $existingProposal = $proposalModel->where('id_pengajuan', $id)->first();
@@ -474,7 +448,7 @@ class PengajuanController extends BasePengajuController
         }
 
         $pengajuanModel->update($id, ['tahap_saat_ini' => 'Langkah 2: Dokumen']);
-        return redirect()->to(base_url('pengaju/pengajuan?status=draft'))
+        return redirect()->to(base_url('pengaju/kegiatan/dokumen/' . $id))
             ->with('success', 'Draft dokumen berhasil disimpan.');
     }
 
@@ -513,6 +487,44 @@ class PengajuanController extends BasePengajuController
     }
 
     /**
+     * Hapus berkas proposal (PDF) saat masih berstatus Draft.
+     */
+    public function hapusProposal(int $idProposal)
+    {
+        $pengaju = $this->getCurrentPengaju();
+        if (!$pengaju || empty($pengaju['id_organisasi'])) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
+        $proposalModel = new ProposalModel();
+        $proposal      = $proposalModel->find($idProposal);
+        if (!$proposal) {
+            return redirect()->back()->with('error', 'Berkas proposal tidak ditemukan.');
+        }
+
+        $pengajuan = (new PengajuanKegiatanModel())->find((int) $proposal['id_pengajuan']);
+        if (!$pengajuan || (int) $pengajuan['id_organisasi'] !== (int) $pengaju['id_organisasi']) {
+            return redirect()->to(base_url('pengaju/pengajuan'))->with('error', 'Akses ditolak.');
+        }
+
+        if ($pengajuan['status_pengajuan'] !== 'Draft') {
+            return redirect()->back()->with('error', 'Proposal yang sudah diajukan tidak dapat dihapus tanpa melalui mekanisme revisi.');
+        }
+
+        $allProposals = $proposalModel->where('id_pengajuan', (int) $pengajuan['id_pengajuan'])->findAll();
+        foreach ($allProposals as $prop) {
+            $fullPath = WRITEPATH . ltrim((string) ($prop['file_proposal'] ?? ''), '/\\');
+            if (!empty($prop['file_proposal']) && is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+        }
+        $proposalModel->where('id_pengajuan', (int) $pengajuan['id_pengajuan'])->delete();
+
+        return redirect()->to(base_url('pengaju/kegiatan/dokumen/' . (int) $pengajuan['id_pengajuan']))
+            ->with('success', 'Berkas proposal berhasil dihapus.');
+    }
+
+    /**
      * Halaman Langkah 3: Ruangan (opsional) (Layar 19).
      */
     public function ruangan(int $id)
@@ -536,13 +548,17 @@ class PengajuanController extends BasePengajuController
         $db       = \Config\Database::connect();
         $ruangans = $db->table('ruangan')->where('status_aktif', 'Aktif')->orderBy('nama_ruangan', 'ASC')->get()->getResultArray();
 
-        // Peminjaman ruangan yang sudah ada milik organisasi ini (yang belum ditolak/dibatalkan)
+        // Peminjaman ruangan yang sudah disetujui milik organisasi ini dan belum terhubung ke pengajuan lain
         $existingPeminjamanList = $db->table('peminjaman_ruangan pr')
             ->select('pr.*, r.nama_ruangan, r.gedung_lokasi, p.id_organisasi')
             ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
             ->join('pengguna p', 'p.id_pengguna = pr.id_pengaju', 'left')
             ->where('p.id_organisasi', $pengaju['id_organisasi'])
-            ->whereNotIn('pr.status_peminjaman', ['Ditolak', 'Dibatalkan'])
+            ->where('pr.status_peminjaman', 'Disetujui')
+            ->groupStart()
+                ->where('pr.id_pengajuan IS NULL', null, false)
+                ->orWhere('pr.id_pengajuan', $id)
+            ->groupEnd()
             ->orderBy('pr.id_peminjaman', 'DESC')
             ->get()
             ->getResultArray();
@@ -551,8 +567,41 @@ class PengajuanController extends BasePengajuController
             ->select('pr.*, r.nama_ruangan, r.gedung_lokasi')
             ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
             ->where('pr.id_pengajuan', $id)
+            ->orderBy('pr.id_peminjaman', 'DESC')
             ->get()
             ->getRowArray();
+
+        $savedState    = session()->get('wizard_ruangan_' . $id);
+        $wizardMode    = 'skip';
+        $wizardNewData = [
+            'id_ruangan'     => '',
+            'tanggal_pinjam' => $pengajuan['tanggal_kegiatan'],
+            'waktu_mulai'    => '08:00',
+            'waktu_selesai'  => '12:00',
+            'jumlah_peserta' => '50',
+            'keperluan'      => $pengajuan['nama_kegiatan'],
+        ];
+
+        if (is_array($savedState) && in_array($savedState['mode'] ?? '', ['skip', 'existing', 'new'], true)) {
+            $wizardMode = $savedState['mode'];
+            if (!empty($savedState['new_data']) && is_array($savedState['new_data'])) {
+                $wizardNewData = array_merge($wizardNewData, $savedState['new_data']);
+            }
+        } elseif ($linkedPeminjaman) {
+            if ($linkedPeminjaman['status_peminjaman'] === 'Disetujui') {
+                $wizardMode = 'existing';
+            } else {
+                $wizardMode    = 'new';
+                $wizardNewData = [
+                    'id_ruangan'     => (string) $linkedPeminjaman['id_ruangan'],
+                    'tanggal_pinjam' => (string) $linkedPeminjaman['tanggal_pinjam'],
+                    'waktu_mulai'    => substr((string) $linkedPeminjaman['waktu_mulai'], 0, 5),
+                    'waktu_selesai'  => substr((string) $linkedPeminjaman['waktu_selesai'], 0, 5),
+                    'jumlah_peserta' => (string) $linkedPeminjaman['jumlah_peserta'],
+                    'keperluan'      => (string) $linkedPeminjaman['keperluan'],
+                ];
+            }
+        }
 
         return view('pengaju/ruangan', [
             'pengaju'                => $pengaju,
@@ -560,6 +609,8 @@ class PengajuanController extends BasePengajuController
             'ruangans'               => $ruangans,
             'existingPeminjamanList' => $existingPeminjamanList,
             'linkedPeminjaman'       => $linkedPeminjaman,
+            'wizardMode'             => $wizardMode,
+            'wizardNewData'          => $wizardNewData,
         ]);
     }
 
@@ -601,16 +652,20 @@ class PengajuanController extends BasePengajuController
                 ->getRowArray();
 
             if (!$row || (int) $row['id_organisasi'] !== (int) $pengaju['id_organisasi']) {
-                return redirect()->back()->with('errors', ['Data peminjaman ruangan tidak ditemukan.']);
+                return redirect()->back()->withInput()->with('errors', ['Data peminjaman ruangan tidak ditemukan.']);
+            }
+            if ($row['status_peminjaman'] !== 'Disetujui') {
+                return redirect()->back()->withInput()->with('errors', ['Hanya peminjaman ruangan yang sudah berstatus Disetujui yang dapat dikaitkan sebagai peminjaman sebelumnya.']);
             }
             if ($row['id_pengajuan'] !== null && (int) $row['id_pengajuan'] !== $id) {
-                return redirect()->back()->with('errors', ['Peminjaman ruangan tersebut sudah terhubung ke pengajuan lain.']);
+                return redirect()->back()->withInput()->with('errors', ['Peminjaman ruangan tersebut sudah terhubung ke pengajuan lain.']);
             }
             $alreadyLinked = $peminjamanModel->where('id_pengajuan', $id)->first();
             if ($alreadyLinked && (int) $alreadyLinked['id_peminjaman'] !== $idPeminjaman) {
-                return redirect()->back()->with('errors', ['Pengajuan ini sudah memiliki peminjaman ruangan yang terhubung.']);
+                $peminjamanModel->update((int) $alreadyLinked['id_peminjaman'], ['id_pengajuan' => null]);
             }
             $peminjamanModel->update($idPeminjaman, ['id_pengajuan' => $id]);
+            session()->set('wizard_ruangan_' . $id, ['mode' => 'existing']);
         } elseif ($mode === 'new') {
             $idRuangan     = (int) $this->request->getPost('id_ruangan');
             $tanggalPinjam = (string) $this->request->getPost('tanggal_pinjam');
@@ -684,6 +739,24 @@ class PengajuanController extends BasePengajuController
                     $newPjmId
                 );
             }
+
+            session()->set('wizard_ruangan_' . $id, [
+                'mode'     => 'new',
+                'new_data' => [
+                    'id_ruangan'     => (string) $idRuangan,
+                    'tanggal_pinjam' => $tanggalPinjam,
+                    'waktu_mulai'    => substr($waktuMulai, 0, 5),
+                    'waktu_selesai'  => substr($waktuSelesai, 0, 5),
+                    'jumlah_peserta' => (string) $jumlahPeserta,
+                    'keperluan'      => $keperluan,
+                ],
+            ]);
+        } else {
+            $alreadyLinked = $peminjamanModel->where('id_pengajuan', $id)->first();
+            if ($alreadyLinked) {
+                $peminjamanModel->update((int) $alreadyLinked['id_peminjaman'], ['id_pengajuan' => null]);
+            }
+            session()->set('wizard_ruangan_' . $id, ['mode' => 'skip']);
         }
 
         if ($action === 'lanjut') {
@@ -772,9 +845,6 @@ class PengajuanController extends BasePengajuController
         }
         if (empty($pengajuan['deskripsi_konsep'])) {
             $errors[] = 'Deskripsi/konsep kegiatan wajib diisi.';
-        }
-        if (!$rab || (float) $rab['total_anggaran'] <= 0) {
-            $errors[] = 'Rincian RAB harus diisi dengan total lebih dari Rp 0.';
         }
         if (!$proposal) {
             $errors[] = 'File Proposal (PDF) wajib diunggah pada Langkah 2: Dokumen.';
@@ -873,19 +943,37 @@ class PengajuanController extends BasePengajuController
             ->get()
             ->getResultArray();
 
+        $riwayatPeminjaman = [];
+        if ($ruangan && !empty($ruangan['id_peminjaman'])) {
+            $riwayatPeminjaman = $db->table('riwayat_status rs')
+                ->select('rs.*, p.nama AS nama_pelaku, r.nama_role AS role_pelaku')
+                ->join('pengguna p', 'p.id_pengguna = rs.id_pelaku', 'left')
+                ->join('role r', 'r.id_role = p.id_role', 'left')
+                ->where('rs.id_peminjaman', (int) $ruangan['id_peminjaman'])
+                ->groupStart()
+                    ->where('rs.id_pengajuan IS NULL', null, false)
+                    ->orWhere('rs.id_pengajuan <>', $id)
+                ->groupEnd()
+                ->orderBy('rs.waktu', 'DESC')
+                ->orderBy('rs.id_riwayat', 'DESC')
+                ->get()
+                ->getResultArray();
+        }
+
         return view('pengaju/detail_tracking', [
-            'pengaju'         => $pengaju,
-            'pengajuan'       => $pengajuan,
-            'rab'             => $rab,
-            'rabItems'        => $rabItems,
-            'proposal'        => $proposal,
-            'pendukung'       => $pendukung,
-            'ruangan'         => $ruangan,
-            'dana'            => $dana,
-            'lpj'             => $lpj,
-            'latestKeputusan' => $latestKeputusan,
-            'riwayat'         => $riwayat,
-            'jalurPemeriksa'  => $this->getJalurPemeriksa($pengaju),
+            'pengaju'           => $pengaju,
+            'pengajuan'         => $pengajuan,
+            'rab'               => $rab,
+            'rabItems'          => $rabItems,
+            'proposal'          => $proposal,
+            'pendukung'         => $pendukung,
+            'ruangan'           => $ruangan,
+            'dana'              => $dana,
+            'lpj'               => $lpj,
+            'latestKeputusan'   => $latestKeputusan,
+            'riwayat'           => $riwayat,
+            'riwayatPeminjaman' => $riwayatPeminjaman,
+            'jalurPemeriksa'    => $this->getJalurPemeriksa($pengaju),
         ]);
     }
 
@@ -1128,6 +1216,13 @@ class PengajuanController extends BasePengajuController
      */
     public function template(string $jenis)
     {
+        if ($jenis === 'lpj') {
+            $docxPath = WRITEPATH . 'templates/TEMPLATE_LPJ.docx';
+            if (is_file($docxPath)) {
+                return $this->response->download($docxPath, null)->setFileName('TEMPLATE_LPJ.docx');
+            }
+        }
+
         $isLpj   = $jenis === 'lpj';
         $title   = $isLpj ? 'TEMPLATE LAPORAN PERTANGGUNGJAWABAN (LPJ) KEGIATAN' : 'TEMPLATE PROPOSAL KEGIATAN ORGANISASI MAHASISWA';
         $lines   = $isLpj
@@ -1226,6 +1321,11 @@ class PengajuanController extends BasePengajuController
         }
 
         if ($relativePath === null) {
+            if ($this->request->getGet('mode') === 'preview') {
+                return $this->response->setStatusCode(403)
+                    ->setContentType('text/plain', 'UTF-8')
+                    ->setBody('Berkas tidak ditemukan atau Anda tidak memiliki hak akses.');
+            }
             return redirect()->back()->with('error', 'Berkas tidak ditemukan atau akses ditolak.');
         }
 
@@ -1235,6 +1335,11 @@ class PengajuanController extends BasePengajuController
         if (!$uploadRoot || !$fullPath || !is_file($fullPath)
             || strncasecmp($fullPath, $prefix, strlen($prefix)) !== 0
         ) {
+            if ($this->request->getGet('mode') === 'preview') {
+                return $this->response->setStatusCode(404)
+                    ->setContentType('text/plain', 'UTF-8')
+                    ->setBody('File fisik berkas tidak ditemukan di penyimpanan server.');
+            }
             return redirect()->back()->with('error', 'File fisik berkas belum tersedia atau akses ditolak.');
         }
 
@@ -1246,10 +1351,63 @@ class PengajuanController extends BasePengajuController
                 'png'  => 'image/png',
                 default => null,
             };
+            if ($mime === 'application/pdf') {
+                $fileSize = (int) filesize($fullPath);
+                $fh       = @fopen($fullPath, 'rb');
+                $magic    = $fh ? fread($fh, 5) : '';
+                if ($fh) {
+                    fclose($fh);
+                }
+                if ($fileSize <= 0 || $magic !== '%PDF-') {
+                    return $this->response->setStatusCode(422)
+                        ->setContentType('text/plain', 'UTF-8')
+                        ->setBody('File bukan PDF yang valid atau rusak sehingga tidak dapat dibaca.');
+                }
+
+                $safeName = str_replace('"', '', $downloadName);
+                $rangeHeader = $this->request->getHeaderLine('Range');
+                if ($rangeHeader !== '' && preg_match('/bytes=(\d*)-(\d*)/i', $rangeHeader, $m)) {
+                    $start = $m[1] !== '' ? (int) $m[1] : 0;
+                    $end   = $m[2] !== '' ? (int) $m[2] : ($fileSize - 1);
+                    if ($m[1] === '' && $m[2] !== '') {
+                        $suffixLen = (int) $m[2];
+                        $start     = max(0, $fileSize - $suffixLen);
+                        $end       = $fileSize - 1;
+                    }
+                    $end = min($end, $fileSize - 1);
+                    if ($start > $end || $start >= $fileSize) {
+                        return $this->response->setStatusCode(416)
+                            ->setHeader('Content-Range', 'bytes */' . $fileSize);
+                    }
+                    $length = $end - $start + 1;
+                    $fp     = fopen($fullPath, 'rb');
+                    fseek($fp, $start);
+                    $chunk = fread($fp, $length);
+                    fclose($fp);
+
+                    return $this->response->setStatusCode(206)
+                        ->setHeader('Content-Type', 'application/pdf')
+                        ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
+                        ->setHeader('Accept-Ranges', 'bytes')
+                        ->setHeader('Content-Range', 'bytes ' . $start . '-' . $end . '/' . $fileSize)
+                        ->setHeader('Content-Length', (string) $length)
+                        ->setHeader('Cache-Control', 'private, max-age=0, must-revalidate')
+                        ->setBody((string) $chunk);
+                }
+
+                return $this->response->setStatusCode(200)
+                    ->setHeader('Content-Type', 'application/pdf')
+                    ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
+                    ->setHeader('Accept-Ranges', 'bytes')
+                    ->setHeader('Content-Length', (string) $fileSize)
+                    ->setHeader('Cache-Control', 'private, max-age=0, must-revalidate')
+                    ->setBody((string) file_get_contents($fullPath));
+            }
             if ($mime !== null) {
                 return $this->response
                     ->setHeader('Content-Type', $mime)
                     ->setHeader('Content-Disposition', 'inline; filename="' . str_replace('"', '', $downloadName) . '"')
+                    ->setHeader('Content-Length', (string) filesize($fullPath))
                     ->setBody((string) file_get_contents($fullPath));
             }
         }

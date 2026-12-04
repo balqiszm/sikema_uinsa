@@ -23,23 +23,41 @@ $badgeClass = match (true) {
     default                => 'diproses',
 };
 
-// Hitung progress 6 tahap (Diajukan -> Prodi -> Fakultas/WR -> Dana -> Pelaksanaan -> LPJ)
-$step2Label = $isHima ? 'Prodi' : 'Verif. Awal';
-$step3Label = $isUniv ? 'Wakil Rektor' : 'Fakultas';
+// Bangun tahapan dinamis sesuai jalur organisasi (BR-01, BR-02, BR-03)
+$stages = [1 => 'Diajukan'];
+if ($isHima) {
+    $stages[2] = 'Prodi';
+    $stages[3] = 'Fakultas/Akademik';
+    $stages[4] = 'Pelaksanaan';
+    $stages[5] = 'LPJ';
 
-$currentStage = 1;
-if ($isSelesai) {
-    $currentStage = 7;
-} elseif ($lpj !== null || $tahap === 'LPJ') {
-    $currentStage = 6;
-} elseif ($tahap === 'Pelaksanaan') {
-    $currentStage = 5;
-} elseif ($dana !== null || $st === 'Disetujui') {
-    $currentStage = 4;
-} elseif (stripos($tahap, 'Fakultas') !== false || stripos($tahap, 'Wakil Rektor') !== false) {
-    $currentStage = 3;
-} elseif (stripos($tahap, 'Prodi') !== false) {
-    $currentStage = 2;
+    $currentStage = 1;
+    if ($isSelesai) {
+        $currentStage = 6;
+    } elseif ($lpj !== null || $tahap === 'LPJ') {
+        $currentStage = 5;
+    } elseif ($tahap === 'Pelaksanaan') {
+        $currentStage = 4;
+    } elseif ($st === 'Disetujui' || stripos($tahap, 'Fakultas') !== false) {
+        $currentStage = 3;
+    } elseif (stripos($tahap, 'Prodi') !== false) {
+        $currentStage = 2;
+    }
+} else {
+    $stages[2] = $isUniv ? 'Wakil Rektor' : 'Fakultas/Akademik';
+    $stages[3] = 'Pelaksanaan';
+    $stages[4] = 'LPJ';
+
+    $currentStage = 1;
+    if ($isSelesai) {
+        $currentStage = 5;
+    } elseif ($lpj !== null || $tahap === 'LPJ') {
+        $currentStage = 4;
+    } elseif ($tahap === 'Pelaksanaan') {
+        $currentStage = 3;
+    } elseif ($st === 'Disetujui' || stripos($tahap, 'Fakultas') !== false || stripos($tahap, 'Wakil Rektor') !== false) {
+        $currentStage = 2;
+    }
 }
 ?>
 
@@ -72,17 +90,9 @@ if ($isSelesai) {
         </span>
     </div>
 
-    <!-- Horizontal 6-stage tracking -->
+    <!-- Horizontal dynamic tracking -->
     <div class="tracking-bar">
         <?php
-        $stages = [
-            1 => 'Diajukan',
-            2 => $step2Label,
-            3 => $step3Label,
-            4 => 'Dana',
-            5 => 'Pelaksanaan',
-            6 => 'LPJ',
-        ];
         foreach ($stages as $num => $lbl):
             $nodeClass = '';
             $dotText   = (string) $num;
@@ -133,13 +143,13 @@ if ($isSelesai) {
             </div>
         </div>
     <?php elseif ($isSelesai): ?>
-        <div class="alert-success" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <div class="alert-success" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
             <div>
                 <strong>Kegiatan Selesai</strong>
-                <p style="margin-top: 2px; font-size: 10px;">Seluruh proses pengajuan hingga LPJ telah disetujui dan diarsipkan.</p>
+                <p style="margin-top: 2px; font-size: 10px;">Seluruh proses pengajuan hingga LPJ telah disetujui.</p>
             </div>
-            <a href="<?= base_url('pengaju/lpj/selesai/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button">
-                Lihat Ringkasan Selesai
+            <a href="<?= base_url('pengaju/lpj/detail/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button" style="text-decoration: none;">
+                Lihat Detail LPJ
             </a>
         </div>
     <?php elseif ($st === 'Disetujui'): ?>
@@ -147,17 +157,17 @@ if ($isSelesai) {
             <div>
                 <strong>Proposal telah disetujui</strong>
                 <p style="margin-top: 2px; font-size: 10px;">
-                    Layanan pengajuan dana kini terbuka. Pantau juga SK, Nota Dinas, dan Pelaksanaan.
+                    Persetujuan proposal mencakup persetujuan kegiatan dan pendanaan. Lanjutkan ke tahap pelaksanaan dan pelaporan LPJ.
                 </p>
             </div>
-            <div style="display: flex; gap: 8px;">
-                <?php if (!$dana): ?>
-                    <a href="<?= base_url('pengaju/sk-dana/ajukan/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
-                        Lanjut Pengajuan Dana →
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <?php if (in_array($tahap, ['Pelaksanaan', 'LPJ'], true)): ?>
+                    <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
+                        Lanjut ke LPJ →
                     </a>
                 <?php else: ?>
                     <a href="<?= base_url('pengaju/sk-dana/status/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
-                        Lihat Status Dana &amp; SK →
+                        Lihat SK &amp; Pelaksanaan →
                     </a>
                 <?php endif; ?>
             </div>
@@ -192,9 +202,6 @@ if ($isSelesai) {
             <dt>Lokasi</dt>
             <dd><?= esc($pengajuan['lokasi_kegiatan'] ?: '-') ?></dd>
 
-            <dt>Anggaran (RAB)</dt>
-            <dd>Rp <?= number_format((float) ($rab['total_anggaran'] ?? 0), 0, ',', '.') ?></dd>
-
             <dt>Pemeriksa</dt>
             <dd><?= esc(!empty($jalurPemeriksa) ? implode(' → ', array_column($jalurPemeriksa, 'peran')) : '-') ?></dd>
 
@@ -204,14 +211,9 @@ if ($isSelesai) {
             <dt>Proposal</dt>
             <dd>
                 <?php if ($proposal): ?>
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                        <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">
-                            Lihat (v<?= (int) $proposal['versi_revisi'] ?>)
-                        </a>
-                        <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" style="color: var(--green-dark); font-weight: 700;">
-                            Unduh Proposal
-                        </a>
-                    </div>
+                    <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">
+                        Lihat Proposal (v<?= (int) $proposal['versi_revisi'] ?>)
+                    </a>
                 <?php else: ?>
                     -
                 <?php endif; ?>
@@ -236,10 +238,7 @@ if ($isSelesai) {
                     <?php foreach ($pendukung as $dok): ?>
                         <div class="file-item">
                             <span><?= esc($dok['nama_file']) ?></span>
-                            <div style="display: flex; gap: 6px;">
-                                <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat</a>
-                                <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
-                            </div>
+                            <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat</a>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -248,9 +247,9 @@ if ($isSelesai) {
     </div>
 
     <div class="detail-card">
-        <h3>Riwayat Status</h3>
+        <h3>Riwayat Status Proposal</h3>
         <?php if (empty($riwayat)): ?>
-            <p style="font-size: 10px; color: var(--text-muted);">Belum ada riwayat status tercatat.</p>
+            <p style="font-size: 10px; color: var(--text-muted);">Belum ada riwayat status proposal tercatat.</p>
         <?php else: ?>
             <div class="timeline-list">
                 <?php foreach ($riwayat as $r): ?>
@@ -267,6 +266,30 @@ if ($isSelesai) {
                         </div>
                     </div>
                 <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($ruangan) && !empty($riwayatPeminjaman)): ?>
+            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+                <h4 style="font-size: 11px; margin-bottom: 8px; color: var(--text-main);">
+                    Riwayat Peminjaman Ruangan (<?= esc($ruangan['kode_peminjaman']) ?>)
+                </h4>
+                <div class="timeline-list">
+                    <?php foreach ($riwayatPeminjaman as $rp): ?>
+                        <div class="timeline-item">
+                            <span class="timeline-time"><?= esc(date('d M H:i', strtotime((string) $rp['waktu']))) ?></span>
+                            <div>
+                                <strong><?= esc($rp['aksi']) ?></strong>
+                                <p style="color: var(--text-muted); font-size: 9px; margin-top: 2px;">
+                                    Peminjaman Ruangan · <?= esc($rp['status']) ?>
+                                    <?php if (!empty($rp['nama_pelaku'])): ?>
+                                        oleh <?= esc($rp['nama_pelaku']) ?>
+                                    <?php endif; ?>
+                                </p>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
             </div>
         <?php endif; ?>
     </div>

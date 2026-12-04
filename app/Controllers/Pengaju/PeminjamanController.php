@@ -83,6 +83,7 @@ class PeminjamanController extends BasePengajuController
         $approvedProposals = $db->table('pengajuan_kegiatan')
             ->where('id_organisasi', $pengaju['id_organisasi'])
             ->where('status_pengajuan', 'Disetujui')
+            ->orderBy('COALESCE(waktu_submit, created_at)', 'DESC', false)
             ->orderBy('id_pengajuan', 'DESC')
             ->get()
             ->getResultArray();
@@ -106,6 +107,11 @@ class PeminjamanController extends BasePengajuController
             return $this->response->setJSON(['slots' => []]);
         }
 
+        $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $tanggal);
+        if (!$parsedDate || $parsedDate->format('Y-m-d') !== $tanggal) {
+            return $this->response->setStatusCode(400)->setJSON(['error' => 'Format tanggal tidak valid.']);
+        }
+
         $db = \Config\Database::connect();
 
         $jadwal = $db->table('jadwal_ruangan')
@@ -117,7 +123,7 @@ class PeminjamanController extends BasePengajuController
             ->getResultArray();
 
         $pinjaman = $db->table('peminjaman_ruangan')
-            ->select('waktu_mulai, waktu_selesai, keperluan AS keterangan, status_peminjaman')
+            ->select('waktu_mulai, waktu_selesai, keperluan, status_peminjaman')
             ->where('id_ruangan', $idRuangan)
             ->where('tanggal_pinjam', $tanggal)
             ->whereIn('status_peminjaman', ['Diajukan', 'Diproses', 'Disetujui'])
@@ -128,18 +134,21 @@ class PeminjamanController extends BasePengajuController
         $slots = [];
         foreach ($jadwal as $j) {
             $slots[] = [
-                'mulai'   => substr($j['waktu_mulai'], 0, 5),
-                'selesai' => substr($j['waktu_selesai'], 0, 5),
-                'label'   => $j['keterangan'] ?: 'Jadwal Terpakai',
-                'status'  => 'Terpakai',
+                'mulai'        => substr((string) $j['waktu_mulai'], 0, 5),
+                'selesai'      => substr((string) $j['waktu_selesai'], 0, 5),
+                'label'        => ($j['keterangan'] ?: 'Jadwal Terpakai'),
+                'status'       => 'Disetujui',
+                'status_label' => 'Sudah disetujui',
             ];
         }
         foreach ($pinjaman as $p) {
-            $slots[] = [
-                'mulai'   => substr($p['waktu_mulai'], 0, 5),
-                'selesai' => substr($p['waktu_selesai'], 0, 5),
-                'label'   => $p['keperluan'] . ' (' . $p['status_peminjaman'] . ')',
-                'status'  => $p['status_peminjaman'] === 'Disetujui' ? 'Terpakai' : 'Menunggu',
+            $isApproved = $p['status_peminjaman'] === 'Disetujui';
+            $slots[]    = [
+                'mulai'        => substr((string) $p['waktu_mulai'], 0, 5),
+                'selesai'      => substr((string) $p['waktu_selesai'], 0, 5),
+                'label'        => (string) ($p['keperluan'] ?: 'Peminjaman Ruangan'),
+                'status'       => $isApproved ? 'Disetujui' : 'Menunggu',
+                'status_label' => $isApproved ? 'Sudah disetujui' : 'Menunggu persetujuan',
             ];
         }
 

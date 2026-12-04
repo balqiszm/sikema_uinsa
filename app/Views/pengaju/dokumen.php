@@ -73,8 +73,8 @@ Pengajuan Proposal Kegiatan — Dokumen
                     </a>
                 </div>
 
-                <div class="upload-zone">
-                    <p style="font-size: 10px; color: var(--text-muted);">Pilih berkas PDF (maks. 10 MB)</p>
+                <div class="upload-zone js-upload-zone" data-target="file_proposal">
+                    <p class="js-upload-label" style="font-size: 11px; color: var(--text-muted); margin: 0 0 6px;">Tarik &amp; lepas berkas PDF ke sini atau klik untuk memilih (maks. 10 MB)</p>
                     <input type="file" id="file_proposal" name="file_proposal" accept="application/pdf,.pdf">
                 </div>
 
@@ -86,8 +86,7 @@ Pengajuan Proposal Kegiatan — Dokumen
                                 <small>Versi <?= (int) $proposal['versi_revisi'] ?> · PDF · Diunggah <?= esc($proposal['tanggal_unggah']) ?></small>
                             </div>
                             <div style="display: flex; gap: 6px; align-items: center;">
-                                <span class="status-badge disetujui">Terunggah</span>
-                                <a href="<?= base_url('pengaju/berkas/proposal/' . (int) $proposal['id_proposal']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
+                                <button type="submit" form="hapus-proposal-<?= (int) $proposal['id_proposal'] ?>" class="table-action" style="color: #dc2626;" onclick="return confirm('Hapus berkas proposal ini?')">Hapus</button>
                             </div>
                         </div>
                     </div>
@@ -97,8 +96,8 @@ Pengajuan Proposal Kegiatan — Dokumen
             <!-- Dokumen Pendukung -->
             <div class="form-group">
                 <label for="dokumen_pendukung">Dokumen Pendukung (boleh lebih dari satu, PDF)</label>
-                <div class="upload-zone">
-                    <p style="font-size: 10px; color: var(--text-muted);">Pilih satu atau beberapa berkas PDF</p>
+                <div class="upload-zone js-upload-zone" data-target="dokumen_pendukung">
+                    <p class="js-upload-label" style="font-size: 11px; color: var(--text-muted); margin: 0 0 6px;">Tarik &amp; lepas satu atau beberapa berkas PDF ke sini atau klik untuk memilih</p>
                     <input type="file" id="dokumen_pendukung" name="dokumen_pendukung[]" accept="application/pdf,.pdf" multiple>
                 </div>
 
@@ -109,12 +108,6 @@ Pengajuan Proposal Kegiatan — Dokumen
                                 <strong>Nota Dinas Peminjaman Ruangan (<?= esc($nodinRuangan['nomor_dokumen']) ?>)</strong>
                                 <small><?= esc($nodinRuangan['nama_ruangan'] ?? 'Ruangan') ?> · Otomatis dari peminjaman</small>
                             </div>
-                            <div style="display: flex; gap: 6px; align-items: center;">
-                                <span class="status-badge diproses">Terlampir</span>
-                                <?php if (!empty($nodinRuangan['file_dokumen'])): ?>
-                                    <a href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $nodinRuangan['id_dokumen_admin']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
-                                <?php endif; ?>
-                            </div>
                         </div>
                     <?php endif; ?>
 
@@ -122,11 +115,9 @@ Pengajuan Proposal Kegiatan — Dokumen
                         <div class="file-item">
                             <div class="file-meta">
                                 <strong><?= esc($dok['nama_file']) ?></strong>
-                                <small><?= number_format((float) ($dok['ukuran_kb'] ?? 0), 1) ?> KB · PDF · Terunggah</small>
+                                <small><?= number_format((float) ($dok['ukuran_kb'] ?? 0), 1) ?> KB · PDF</small>
                             </div>
                             <div style="display: flex; gap: 6px; align-items: center;">
-                                <span class="status-badge disetujui">Terunggah</span>
-                                <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $dok['id_dokumen']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
                                 <button type="submit" form="hapus-dok-<?= (int) $dok['id_dokumen'] ?>" class="table-action" style="color: #dc2626;" onclick="return confirm('Hapus dokumen pendukung ini?')">Hapus</button>
                             </div>
                         </div>
@@ -155,11 +146,68 @@ Pengajuan Proposal Kegiatan — Dokumen
         </div>
     </form>
 
+    <?php if (!empty($proposal)): ?>
+        <form id="hapus-proposal-<?= (int) $proposal['id_proposal'] ?>" action="<?= base_url('pengaju/kegiatan/proposal/hapus/' . (int) $proposal['id_proposal']) ?>" method="post" style="display:none;">
+            <?= csrf_field() ?>
+        </form>
+    <?php endif; ?>
+
     <?php foreach ($pendukung as $dok): ?>
         <form id="hapus-dok-<?= (int) $dok['id_dokumen'] ?>" action="<?= base_url('pengaju/kegiatan/dokumen/hapus/' . (int) $dok['id_dokumen']) ?>" method="post" style="display:none;">
             <?= csrf_field() ?>
         </form>
     <?php endforeach; ?>
 </div>
+
+<style>
+    .js-upload-zone { cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+    .js-upload-zone.is-dragover { border-color: var(--primary-green, #004e2b); background-color: rgba(0, 78, 43, 0.05); }
+    .js-upload-selected { margin-top: 6px; font-size: 11px; color: var(--primary-green, #004e2b); font-weight: 600; }
+</style>
+<script>
+(function () {
+    document.querySelectorAll('.js-upload-zone').forEach(function (zone) {
+        var input = zone.querySelector('input[type="file"]');
+        if (!input) return;
+
+        var info = document.createElement('div');
+        info.className = 'js-upload-selected';
+        zone.appendChild(info);
+
+        function updateLabel() {
+            if (!input.files || input.files.length === 0) {
+                info.textContent = '';
+                return;
+            }
+            var names = Array.prototype.map.call(input.files, function (f) { return f.name; });
+            info.textContent = 'Dipilih (' + names.length + '): ' + names.join(', ');
+        }
+
+        zone.addEventListener('click', function (e) {
+            if (e.target !== input) input.click();
+        });
+        input.addEventListener('change', updateLabel);
+
+        ['dragenter', 'dragover'].forEach(function (evt) {
+            zone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                zone.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (evt) {
+            zone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                zone.classList.remove('is-dragover');
+            });
+        });
+        zone.addEventListener('drop', function (e) {
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                input.files = e.dataTransfer.files;
+                updateLabel();
+            }
+        });
+    });
+})();
+</script>
 
 <?= $this->endSection() ?>

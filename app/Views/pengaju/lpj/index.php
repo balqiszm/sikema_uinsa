@@ -79,7 +79,7 @@ LPJ Kegiatan
                 <tr>
                     <th>Kegiatan</th>
                     <th>Verifikator LPJ</th>
-                    <th>Anggaran / Realisasi</th>
+                    <th>Tanggal Kegiatan</th>
                     <th>Versi</th>
                     <th>Status LPJ</th>
                     <th>Aksi</th>
@@ -115,10 +115,7 @@ LPJ Kegiatan
                             </td>
                             <td><?= esc($it['verifikator']) ?></td>
                             <td>
-                                <div>RAB: Rp <?= number_format((float) ($k['total_anggaran'] ?? 0), 0, ',', '.') ?></div>
-                                <div style="font-size: 10px; color: var(--text-muted);">
-                                    Realisasi: <?= $lpj ? 'Rp ' . number_format((float) ($lpj['total_realisasi'] ?? 0), 0, ',', '.') : '-' ?>
-                                </div>
+                                <div><?= esc($k['tanggal_kegiatan']) ?></div>
                             </td>
                             <td><?= $lpj ? 'v' . (int) $lpj['versi_revisi'] : '-' ?></td>
                             <td>
@@ -129,10 +126,10 @@ LPJ Kegiatan
                             <td>
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                     <?php if ($st === 'Disetujui'): ?>
-                                        <a href="<?= base_url('pengaju/lpj/selesai/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
-                                            Ringkasan
+                                        <a href="<?= base_url('pengaju/lpj/detail/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                            Lihat Detail
                                         </a>
-                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan'] . '?from=index') ?>" class="table-action" style="text-decoration: none;">
                                             Preview
                                         </a>
                                     <?php elseif ($st === 'Perlu Revisi'): ?>
@@ -146,14 +143,14 @@ LPJ Kegiatan
                                         <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
                                             Edit Draft
                                         </a>
-                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan'] . '?from=index') ?>" class="table-action" style="text-decoration: none;">
                                             Preview
                                         </a>
                                     <?php elseif ($lpj): ?>
                                         <a href="<?= base_url('pengaju/lpj/detail/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
                                             Lihat Detail
                                         </a>
-                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">
+                                        <a href="<?= base_url('pengaju/lpj/preview/' . (int) $k['id_pengajuan'] . '?from=index') ?>" class="table-action" style="text-decoration: none;">
                                             Preview
                                         </a>
                                     <?php else: ?>

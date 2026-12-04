@@ -15,6 +15,10 @@ class AuthController extends BaseController
 
    public function login()
     {
+        if (session()->get('logged_in')) {
+            return redirect()->to(base_url('dashboard'));
+        }
+
         return view('auth/login');
     }
     

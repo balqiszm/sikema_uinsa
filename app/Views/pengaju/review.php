@@ -66,9 +66,6 @@ Pengajuan Proposal Kegiatan — Review &amp; Submit
             <dt>Lokasi</dt>
             <dd><?= esc($pengajuan['lokasi_kegiatan'] ?: '-') ?></dd>
 
-            <dt>Total RAB</dt>
-            <dd>Rp <?= number_format((float) ($rab['total_anggaran'] ?? 0), 0, ',', '.') ?> (<?= count($rabItems) ?> item)</dd>
-
             <dt>Proposal</dt>
             <dd>
                 <?php if ($proposal): ?>
@@ -104,16 +101,9 @@ Pengajuan Proposal Kegiatan — Review &amp; Submit
     <div class="detail-card">
         <h3>Jalur Pemeriksa</h3>
         <div class="timeline-list">
-            <div class="timeline-item">
-                <span class="track-dot" style="background: var(--green-dark); color: #fff;">1</span>
-                <div>
-                    <strong><?= esc($pengaju['nama_organisasi'] ?? 'Organisasi Pengaju') ?></strong>
-                    <p style="color: var(--text-muted); margin-top: 2px;">Pengaju (<?= esc($pengaju['jenis_organisasi'] ?? '-') ?>)</p>
-                </div>
-            </div>
             <?php foreach ($jalurPemeriksa as $idx => $step): ?>
                 <div class="timeline-item">
-                    <span class="track-dot" style="background: #dbeafe; color: #1e40af;"><?= $idx + 2 ?></span>
+                    <span class="track-dot" style="background: #dbeafe; color: #1e40af;"><?= $idx + 1 ?></span>
                     <div>
                         <strong><?= esc($step['peran']) ?></strong>
                         <p style="color: var(--text-muted); margin-top: 2px;"><?= esc($step['tahap']) ?> · <?= esc($step['keterangan']) ?></p>

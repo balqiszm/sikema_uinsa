@@ -51,12 +51,15 @@ $sisaDana    = $basisDana - $totalReal;
 </div>
 
 <div class="lpj-paper">
-    <div style="text-align: center; border-bottom: 2px solid #064e3b; padding-bottom: 14px; margin-bottom: 18px;">
-        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px;">UNIVERSITAS ISLAM NEGERI SUNAN AMPEL SURABAYA</div>
-        <h2>LAPORAN PERTANGGUNGJAWABAN (LPJ) KEGIATAN</h2>
-        <div style="font-size: 13px; font-weight: 600;"><?= esc($pengajuan['nama_kegiatan']) ?></div>
-        <div style="font-size: 11px; color: #4b5563;">
-            <?= esc($pengajuan['nama_organisasi']) ?> · <?= esc($pengajuan['kode_pengajuan']) ?> · Versi <?= (int) $lpj['versi_revisi'] ?> (<?= esc($lpj['status_verifikasi']) ?>)
+    <div style="display: flex; align-items: center; justify-content: center; gap: 16px; border-bottom: 2px solid #064e3b; padding-bottom: 14px; margin-bottom: 18px;">
+        <img src="<?= base_url('assets/img/logo-si-kema.png') ?>?v=<?= @filemtime(FCPATH . 'assets/img/logo-si-kema.png') ?: '1' ?>" alt="Logo SI-KEMA UINSA" style="width: 56px; height: 56px; object-fit: contain; flex-shrink: 0;">
+        <div style="text-align: center;">
+            <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px;">UNIVERSITAS ISLAM NEGERI SUNAN AMPEL SURABAYA</div>
+            <h2>LAPORAN PERTANGGUNGJAWABAN (LPJ) KEGIATAN</h2>
+            <div style="font-size: 13px; font-weight: 600;"><?= esc($pengajuan['nama_kegiatan']) ?></div>
+            <div style="font-size: 11px; color: #4b5563;">
+                <?= esc($pengajuan['nama_organisasi']) ?> · <?= esc($pengajuan['kode_pengajuan']) ?> · Versi <?= (int) $lpj['versi_revisi'] ?> (<?= esc($lpj['status_verifikasi']) ?>)
+            </div>
         </div>
     </div>
 

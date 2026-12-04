@@ -142,7 +142,7 @@ class LpjController extends BasePengajuController
         }
 
         if ($lpj && $lpj['status_verifikasi'] === 'Disetujui') {
-            return redirect()->to(base_url('pengaju/lpj/selesai/' . $idPengajuan));
+            return redirect()->to(base_url('pengaju/lpj/detail/' . $idPengajuan));
         }
         if ($lpj && in_array($lpj['status_verifikasi'], ['Belum Diperiksa', 'Diproses'], true)) {
             return redirect()->to(base_url('pengaju/lpj/detail/' . $idPengajuan))
@@ -203,7 +203,7 @@ class LpjController extends BasePengajuController
 
         if ($latestLpj && !in_array($latestLpj['status_verifikasi'], ['Draft', 'Perlu Revisi', 'Ditolak'], true)) {
             if ($latestLpj['status_verifikasi'] === 'Disetujui') {
-                return redirect()->to(base_url('pengaju/lpj/selesai/' . $idPengajuan));
+                return redirect()->to(base_url('pengaju/lpj/detail/' . $idPengajuan));
             }
             return redirect()->to(base_url('pengaju/lpj/detail/' . $idPengajuan))
                 ->with('error', 'LPJ terbaru masih menunggu pemeriksaan dan belum dapat diubah.');
@@ -279,11 +279,24 @@ class LpjController extends BasePengajuController
             }
         }
 
-        if (!$isDraft && empty($realisasiParsed['items']) && $newLpjPath === null && empty($latestLpj['file_lpj'])) {
-            $errors[] = 'Isi minimal satu rincian realisasi anggaran atau unggah berkas PDF LPJ.';
+        $hasExistingLpjFile = !empty($latestLpj['file_lpj']) && is_file(WRITEPATH . ltrim((string) $latestLpj['file_lpj'], '/\\'));
+        if (!$isDraft && $newLpjPath === null && !$hasExistingLpjFile) {
+            $errors[] = 'Berkas dokumen LPJ (PDF) wajib diunggah sebelum mengirim LPJ.';
         }
 
         if (!empty($errors)) {
+            if ($newLpjPath !== null) {
+                $tmpLpj = WRITEPATH . ltrim($newLpjPath, '/\\');
+                if (is_file($tmpLpj)) {
+                    @unlink($tmpLpj);
+                }
+            }
+            foreach ($pendukungData as $pd) {
+                $tmpPd = WRITEPATH . ltrim((string) ($pd['path'] ?? ''), '/\\');
+                if ($tmpPd !== '' && is_file($tmpPd)) {
+                    @unlink($tmpPd);
+                }
+            }
             return redirect()->back()->withInput()->with('errors', $errors);
         }
 
@@ -450,7 +463,7 @@ class LpjController extends BasePengajuController
     }
 
     /**
-     * Preview Dokumen LPJ terstruktur (siap cetak / simpan PDF browser).
+     * Preview Dokumen LPJ yang diunggah Pengaju.
      */
     public function preview(int $idPengajuan)
     {
@@ -459,27 +472,107 @@ class LpjController extends BasePengajuController
             return redirect()->to(base_url('dashboard'));
         }
 
-        $context = $this->loadLpjContext($idPengajuan, (int) $pengaju['id_organisasi']);
-        if (!$context || !$context['lpj']) {
-            return redirect()->to(base_url('pengaju/lpj'))
-                ->with('error', 'Dokumen LPJ belum tersedia untuk dipratinjau.');
+        $from    = $this->request->getGet('from') === 'index' ? 'index' : 'detail';
+        $backUrl = $from === 'index'
+            ? base_url('pengaju/lpj')
+            : base_url('pengaju/lpj/detail/' . $idPengajuan);
+
+        $db           = \Config\Database::connect();
+        $rawPengajuan = $db->table('pengajuan_kegiatan')
+            ->where('id_pengajuan', $idPengajuan)
+            ->get()
+            ->getRowArray();
+
+        if (!$rawPengajuan) {
+            return $this->response->setStatusCode(404)->setBody(view('pengaju/lpj/preview_uploaded', [
+                'pengaju'     => $pengaju,
+                'pengajuan'   => ['id_pengajuan' => $idPengajuan, 'kode_pengajuan' => '-', 'nama_kegiatan' => 'Tidak Ditemukan'],
+                'lpj'         => null,
+                'hasFile'     => false,
+                'errorType'   => 'metadata_missing',
+                'fileMissing' => false,
+                'fileName'    => null,
+                'fileSizeKb'  => null,
+                'previewUrl'  => null,
+                'backUrl'     => base_url('pengaju/lpj'),
+            ]));
         }
 
-        $verifikator = $this->getLpjExaminer($pengaju);
+        if ((int) $rawPengajuan['id_organisasi'] !== (int) $pengaju['id_organisasi']) {
+            return $this->response->setStatusCode(403)->setBody(view('pengaju/lpj/preview_uploaded', [
+                'pengaju'     => $pengaju,
+                'pengajuan'   => ['id_pengajuan' => $idPengajuan, 'kode_pengajuan' => '-', 'nama_kegiatan' => 'Akses Ditolak'],
+                'lpj'         => null,
+                'hasFile'     => false,
+                'errorType'   => 'forbidden',
+                'fileMissing' => false,
+                'fileName'    => null,
+                'fileSizeKb'  => null,
+                'previewUrl'  => null,
+                'backUrl'     => base_url('pengaju/lpj'),
+            ]));
+        }
 
-        return view('pengaju/lpj/preview', [
-            'pengaju'        => $pengaju,
-            'pengajuan'      => $context['pengajuan'],
-            'lpj'            => $context['lpj'],
-            'rab'            => $context['rab'],
-            'dana'           => $context['dana'],
-            'sk'             => $context['sk'],
-            'nodin'          => $context['nodin'],
-            'realisasiItems' => $context['realisasi'],
-            'pendukung'      => $context['documents'],
-            'verifikator'    => $verifikator,
-            'backUrl'        => base_url('pengaju/lpj/detail/' . $idPengajuan),
-            'downloadUrl'    => base_url('pengaju/lpj/unduh/' . $idPengajuan),
+        $context = $this->loadLpjContext($idPengajuan, (int) $pengaju['id_organisasi']);
+        if (!$context || !$context['lpj']) {
+            return $this->response->setStatusCode(404)->setBody(view('pengaju/lpj/preview_uploaded', [
+                'pengaju'     => $pengaju,
+                'pengajuan'   => $rawPengajuan,
+                'lpj'         => null,
+                'hasFile'     => false,
+                'errorType'   => 'metadata_missing',
+                'fileMissing' => false,
+                'fileName'    => null,
+                'fileSizeKb'  => null,
+                'previewUrl'  => null,
+                'backUrl'     => base_url('pengaju/lpj'),
+            ]));
+        }
+
+        $lpj        = $context['lpj'];
+        $hasFile    = false;
+        $errorType  = null;
+        $previewUrl = null;
+        $fileName   = null;
+        $fileSizeKb = null;
+
+        if (empty($lpj['file_lpj'])) {
+            $errorType = 'not_uploaded';
+        } else {
+            $uploadRoot = realpath(WRITEPATH . 'uploads');
+            $fullPath   = realpath(WRITEPATH . ltrim((string) $lpj['file_lpj'], '/\\'));
+            $prefix     = $uploadRoot ? $uploadRoot . DIRECTORY_SEPARATOR : '';
+            if (!$uploadRoot || !$fullPath || !is_file($fullPath) || strncasecmp($fullPath, $prefix, strlen($prefix)) !== 0) {
+                $errorType = 'file_missing';
+            } else {
+                $size = (int) filesize($fullPath);
+                $fh   = @fopen($fullPath, 'rb');
+                $head = $fh ? fread($fh, 5) : '';
+                if ($fh) {
+                    fclose($fh);
+                }
+                if ($size <= 0 || $head !== '%PDF-') {
+                    $errorType = 'corrupt_pdf';
+                } else {
+                    $hasFile    = true;
+                    $fileName   = basename($fullPath);
+                    $fileSizeKb = round($size / 1024, 1);
+                    $previewUrl = base_url('pengaju/berkas/lpj/' . (int) $lpj['id_lpj']) . '?mode=preview';
+                }
+            }
+        }
+
+        return view('pengaju/lpj/preview_uploaded', [
+            'pengaju'     => $pengaju,
+            'pengajuan'   => $context['pengajuan'],
+            'lpj'         => $lpj,
+            'hasFile'     => $hasFile,
+            'errorType'   => $errorType,
+            'fileMissing' => $errorType === 'file_missing',
+            'fileName'    => $fileName,
+            'fileSizeKb'  => $fileSizeKb,
+            'previewUrl'  => $previewUrl,
+            'backUrl'     => $backUrl,
         ]);
     }
 
@@ -568,26 +661,7 @@ class LpjController extends BasePengajuController
      */
     public function selesai(int $idPengajuan)
     {
-        $pengaju = $this->getCurrentPengaju();
-        if (!$pengaju || empty($pengaju['id_organisasi'])) {
-            return redirect()->to(base_url('dashboard'));
-        }
-
-        $context = $this->loadLpjContext($idPengajuan, (int) $pengaju['id_organisasi']);
-        if (!$context || !$context['lpj'] || $context['lpj']['status_verifikasi'] !== 'Disetujui') {
-            return redirect()->to(base_url('pengaju/lpj'));
-        }
-
-        return view('pengaju/lpj/selesai', [
-            'pengaju'        => $pengaju,
-            'pengajuan'      => $context['pengajuan'],
-            'lpj'            => $context['lpj'],
-            'rab'            => $context['rab'],
-            'dana'           => $context['dana'],
-            'realisasiItems' => $context['realisasi'],
-            'pendukung'      => $context['documents'],
-            'riwayat'        => $context['riwayat'],
-        ]);
+        return redirect()->to(base_url('pengaju/lpj/detail/' . $idPengajuan));
     }
 
     /**
@@ -750,7 +824,10 @@ class LpjController extends BasePengajuController
 
     private function isReadyForLpj(array $pengajuan): bool
     {
-        if (in_array($pengajuan['tahap_saat_ini'], ['Pelaksanaan', 'LPJ', 'Selesai'], true)) {
+        if (
+            in_array($pengajuan['status_pengajuan'] ?? '', ['Disetujui', 'Selesai'], true)
+            && in_array($pengajuan['tahap_saat_ini'] ?? '', ['Pelaksanaan', 'LPJ', 'Selesai'], true)
+        ) {
             return true;
         }
 

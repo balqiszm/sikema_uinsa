@@ -17,6 +17,7 @@ $uri = uri_string();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $this->renderSection('title') ?> | SI-KEMA</title>
 
+    <link rel="icon" type="image/png" href="<?= base_url('assets/img/logo-si-kema.png') ?>?v=<?= @filemtime(FCPATH . 'assets/img/logo-si-kema.png') ?: '1' ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/style.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/style.css') ?: '1' ?>">
 </head>
 <body>
@@ -25,7 +26,9 @@ $uri = uri_string();
 
     <aside class="sidebar">
         <div class="brand">
-            <div class="brand-logo">✿</div>
+            <div class="brand-logo">
+                <img src="<?= base_url('assets/img/logo-si-kema.png') ?>?v=<?= @filemtime(FCPATH . 'assets/img/logo-si-kema.png') ?: '1' ?>" alt="Logo SI-KEMA UINSA">
+            </div>
             <div>
                 <strong>SI-KEMA</strong>
                 <small>UINSA</small>

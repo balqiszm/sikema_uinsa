@@ -57,14 +57,6 @@ Beranda Pengaju
         <strong class="stat-number orange"><?= (int) ($stats['ditolak'] ?? 0) ?></strong>
         <span>Ditolak / Dibatalkan</span>
     </div>
-    <div class="stat-card">
-        <strong class="stat-number blue"><?= (int) ($stats['lpj_diproses'] ?? 0) ?></strong>
-        <span>LPJ Menunggu Pemeriksaan</span>
-    </div>
-    <div class="stat-card">
-        <strong class="stat-number orange"><?= (int) ($stats['lpj_revisi'] ?? 0) ?></strong>
-        <span>LPJ Perlu Revisi</span>
-    </div>
 </div>
 
 <section class="quick-section">

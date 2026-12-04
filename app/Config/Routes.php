@@ -148,6 +148,7 @@ $routes->post('pengaju/kegiatan/simpan', 'Pengaju\PengajuanController::simpan', 
 
 $routes->get('pengaju/kegiatan/dokumen/(:num)', 'Pengaju\PengajuanController::dokumen/$1', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/kegiatan/dokumen/(:num)', 'Pengaju\PengajuanController::simpanDokumen/$1', ['filter' => ['auth', 'role:1']]);
+$routes->post('pengaju/kegiatan/proposal/hapus/(:num)', 'Pengaju\PengajuanController::hapusProposal/$1', ['filter' => ['auth', 'role:1']]);
 $routes->post('pengaju/kegiatan/dokumen/hapus/(:num)', 'Pengaju\PengajuanController::hapusDokumen/$1', ['filter' => ['auth', 'role:1']]);
 
 $routes->get('pengaju/kegiatan/ruangan/(:num)', 'Pengaju\PengajuanController::ruangan/$1', ['filter' => ['auth', 'role:1']]);

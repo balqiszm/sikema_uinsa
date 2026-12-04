@@ -25,15 +25,14 @@ $sisaDana    = $basisDana - $totalReal;
 <div class="page-heading">
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
         <div>
-            <a href="<?= base_url('pengaju/lpj') ?>" class="back-link">&larr; Kembali ke Daftar LPJ</a>
             <h1>Detail LPJ Kegiatan</h1>
             <p><?= esc($pengajuan['kode_pengajuan']) ?> — <?= esc($pengajuan['nama_kegiatan']) ?></p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <a href="<?= base_url('pengaju/lpj/preview/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button">Preview Dokumen</a>
-            <a href="<?= base_url('pengaju/lpj/unduh/' . (int) $pengajuan['id_pengajuan']) ?>" class="secondary-button">↓ Unduh PDF LPJ</a>
+            <a href="<?= base_url('pengaju/lpj') ?>" class="secondary-button" style="text-decoration: none;">← Kembali</a>
+            <a href="<?= base_url('pengaju/lpj/preview/' . (int) $pengajuan['id_pengajuan'] . '?from=detail') ?>" class="secondary-button" style="text-decoration: none;">Preview Dokumen</a>
             <?php if (in_array($st, ['Draft', 'Perlu Revisi', 'Ditolak'], true)): ?>
-                <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button">
+                <a href="<?= base_url('pengaju/lpj/unggah/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
                     <?= $st === 'Perlu Revisi' ? 'Perbaiki Revisi' : 'Edit LPJ' ?>
                 </a>
             <?php endif; ?>
@@ -54,7 +53,7 @@ $sisaDana    = $basisDana - $totalReal;
         <h3>Identitas &amp; Pelaksanaan Kegiatan</h3>
         <dl class="detail-kv">
             <dt>Status Verifikasi</dt>
-            <dd><span class="status-badge <?= $badgeClass ?>"><?= esc($st) ?> · v<?= (int) $lpj['versi_revisi'] ?></span></dd>
+            <dd><span class="status-badge <?= $badgeClass ?>"><?= esc($st === 'Disetujui' ? 'Selesai / Telah Disetujui' : $st) ?> · v<?= (int) $lpj['versi_revisi'] ?></span></dd>
 
             <dt>Verifikator LPJ</dt>
             <dd><?= esc($verifikator['label'] ?? '-') ?></dd>
@@ -92,15 +91,13 @@ $sisaDana    = $basisDana - $totalReal;
     <div class="detail-card">
         <h3>Berkas &amp; Lampiran LPJ</h3>
         <div class="file-list" style="margin-bottom: 16px;">
-            <div class="file-item">
-                <div><strong>Dokumen LPJ Sistem (PDF)</strong></div>
-                <a href="<?= base_url('pengaju/lpj/unduh/' . (int) $pengajuan['id_pengajuan']) ?>" class="table-action" style="text-decoration: none;">Unduh PDF</a>
-            </div>
             <?php if (!empty($lpj['file_lpj'])): ?>
                 <div class="file-item">
-                    <div><strong>PDF LPJ Diunggah v<?= (int) $lpj['versi_revisi'] ?></strong></div>
-                    <a href="<?= base_url('pengaju/berkas/lpj/' . (int) $lpj['id_lpj']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
+                    <div><strong>Dokumen LPJ Diunggah v<?= (int) $lpj['versi_revisi'] ?></strong></div>
+                    <a href="<?= base_url('pengaju/lpj/preview/' . (int) $pengajuan['id_pengajuan'] . '?from=detail') ?>" class="table-action" style="text-decoration: none;">Preview</a>
                 </div>
+            <?php else: ?>
+                <p style="font-size: 10px; color: var(--text-muted); margin-bottom: 8px;">Dokumen LPJ (PDF) belum diunggah oleh Pengaju.</p>
             <?php endif; ?>
             <?php foreach ($pendukung as $pd): ?>
                 <div class="file-item">
@@ -108,7 +105,7 @@ $sisaDana    = $basisDana - $totalReal;
                         <strong><?= esc($pd['nama_file']) ?></strong>
                         <div style="font-size: 9px; color: var(--text-muted);"><?= number_format((float) $pd['ukuran_kb'], 1) ?> KB</div>
                     </div>
-                    <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $pd['id_dokumen']) ?>" class="table-action" style="text-decoration: none;">Unduh</a>
+                    <a href="<?= base_url('pengaju/berkas/pendukung/' . (int) $pd['id_dokumen']) ?>?mode=preview" target="_blank" rel="noopener" class="table-action" style="text-decoration: none;">Lihat</a>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -130,47 +127,6 @@ $sisaDana    = $basisDana - $totalReal;
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
-    </div>
-</div>
-
-<div class="proposal-card" style="margin-top: 18px;">
-    <h3 style="margin-bottom: 12px;">Laporan Realisasi Anggaran</h3>
-    <div class="table-wrapper">
-        <table class="rab-table">
-            <thead>
-                <tr>
-                    <th>No</th>
-                    <th>Uraian Pengeluaran</th>
-                    <th>Anggaran RAB (Rp)</th>
-                    <th>Realisasi (Rp)</th>
-                    <th>Selisih (Rp)</th>
-                    <th>Bukti / Keterangan</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($realisasiItems)): ?>
-                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Belum ada rincian realisasi anggaran.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($realisasiItems as $idx => $ri): ?>
-                        <?php $selisih = (float) $ri['anggaran_rab'] - (float) $ri['realisasi_biaya']; ?>
-                        <tr>
-                            <td><?= $idx + 1 ?></td>
-                            <td><?= esc($ri['uraian_pengeluaran']) ?></td>
-                            <td>Rp <?= number_format((float) $ri['anggaran_rab'], 0, ',', '.') ?></td>
-                            <td>Rp <?= number_format((float) $ri['realisasi_biaya'], 0, ',', '.') ?></td>
-                            <td>Rp <?= number_format($selisih, 0, ',', '.') ?></td>
-                            <td><?= esc($ri['keterangan'] ?: '-') ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-    <div class="rab-footer" style="flex-wrap: wrap; gap: 16px;">
-        <div><span class="rab-total-label">Total RAB:</span> <strong>Rp <?= number_format($totalRab, 0, ',', '.') ?></strong></div>
-        <div><span class="rab-total-label">Dana Cair:</span> <strong>Rp <?= number_format($nominalCair, 0, ',', '.') ?></strong></div>
-        <div><span class="rab-total-label">Total Realisasi:</span> <span class="rab-total-value">Rp <?= number_format($totalReal, 0, ',', '.') ?></span></div>
-        <div><span class="rab-total-label">Sisa Dana:</span> <strong>Rp <?= number_format($sisaDana, 0, ',', '.') ?></strong></div>
     </div>
 </div>
 
