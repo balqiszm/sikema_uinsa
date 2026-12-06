@@ -22,6 +22,21 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
 
 <?= view('pemeriksa/_messages') ?>
 
+<?php if (!empty($isRiwayatMode) && !empty($riwayatDecision)): ?>
+    <div class="info-banner" style="margin-bottom: 16px;">
+        <div>
+            <strong>Mode Riwayat Pemeriksaan (Baca-Saja)</strong>
+            <p>
+                Keputusan Anda: <strong><?= esc($riwayatDecision['keputusan']) ?></strong>
+                · <?= esc($riwayatDecision['waktu_keputusan']) ?>
+                <?php if (!empty($riwayatDecision['catatan_revisi'])): ?>
+                    · Catatan: <?= esc($riwayatDecision['catatan_revisi']) ?>
+                <?php endif; ?>
+            </p>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="reviewer-summary">
     <div>
         <h2><?= esc($peminjaman['nama_ruangan'] ?: 'Permohonan Ruangan') ?></h2>
@@ -135,7 +150,7 @@ $statusClass = match ($peminjaman['status_peminjaman']) {
     </section>
 </div>
 
-<div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+<div class="form-actions"><a href="<?= esc($backUrl ?? base_url('pemeriksa/tugas')) ?>" class="secondary-button"><?= esc($backLabel ?? 'Kembali ke Inbox') ?></a></div>
 
 <?= view('pemeriksa/_doc_preview_modal') ?>
 

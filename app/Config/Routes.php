@@ -220,7 +220,7 @@ $routes->get('pemeriksa/proposal/(:num)', 'PemeriksaController::proposal/$1', ['
 $routes->post('pemeriksa/proposal/(:num)/keputusan', 'PemeriksaController::putusanProposal/$1', ['filter' => ['auth', 'role:2,3,4']]);
 $routes->post('pemeriksa/proposal/(:num)/terbitkan-sk', 'PemeriksaController::terbitkanSkProposal/$1', ['filter' => ['auth', 'role:3,4']]);
 
-$routes->get('pemeriksa/ruangan/(:num)', 'PemeriksaController::ruangan/$1', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/ruangan/(:num)', 'PemeriksaController::ruangan/$1', ['filter' => ['auth', 'role:3,4']]);
 $routes->post('pemeriksa/ruangan/(:num)/keputusan', 'PemeriksaController::putusanRuangan/$1', ['filter' => ['auth', 'role:3']]);
 $routes->post('pemeriksa/ruangan/(:num)/terbitkan-nota-dinas', 'PemeriksaController::terbitkanNotaDinas/$1', ['filter' => ['auth', 'role:3']]);
 
@@ -235,3 +235,7 @@ $routes->get('pemeriksa/lpj/(:num)/unduh', 'PemeriksaController::unduhLpj/$1', [
 $routes->post('pemeriksa/lpj/(:num)/keputusan', 'PemeriksaController::putusanLpj/$1', ['filter' => ['auth', 'role:2,3,4']]);
 
 $routes->get('pemeriksa/berkas/(:segment)/(:num)', 'PemeriksaController::berkas/$1/$2', ['filter' => ['auth', 'role:2,3,4']]);
+
+$routes->get('pemeriksa/profil', 'PemeriksaProfilController::index', ['filter' => ['auth', 'role:2']]);
+$routes->get('pemeriksa/profil/edit', 'PemeriksaProfilController::edit', ['filter' => ['auth', 'role:2']]);
+$routes->post('pemeriksa/profil', 'PemeriksaProfilController::update', ['filter' => ['auth', 'role:2']]);

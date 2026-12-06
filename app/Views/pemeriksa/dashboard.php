@@ -32,6 +32,9 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
     </div>
 </div>
 
+<?php $isProdi = ((int) ($roleId ?? session()->get('id_role')) === 2); ?>
+
+<?php if (!$isProdi): ?>
 <section class="reviewer-section">
     <div class="reviewer-section-heading">
         <div>
@@ -54,12 +57,15 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
         <?php endforeach; ?>
     </div>
 </section>
+<?php endif; ?>
 
 <section class="reviewer-section">
     <div class="reviewer-section-heading">
         <div>
             <h2>Inbox Pemeriksaan</h2>
-            <p>Daftar proposal, peminjaman, pengajuan dana, dan LPJ sesuai kewenangan Anda.</p>
+            <p><?= $isProdi
+                ? 'Daftar proposal HIMA dan LPJ yang menunggu pemeriksaan Anda.'
+                : 'Daftar proposal, peminjaman, pengajuan dana, dan LPJ sesuai kewenangan Anda.' ?></p>
         </div>
         <a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Lihat Semua Tugas</a>
     </div>

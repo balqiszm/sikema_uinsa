@@ -86,6 +86,14 @@ $uri = uri_string();
 <?php endif; ?>
 
 <?php if (in_array($roleId, [2, 3, 4], true)): ?>
+<?php
+$isDetailUri = str_starts_with($uri, 'pemeriksa/proposal')
+    || str_starts_with($uri, 'pemeriksa/ruangan')
+    || str_starts_with($uri, 'pemeriksa/dana')
+    || str_starts_with($uri, 'pemeriksa/lpj');
+$isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
+    || ($isDetailUri && (string) request()->getGet('from') === 'riwayat');
+?>
             <a href="<?= base_url('pemeriksa') ?>"
                 class="nav-link <?= ($uri === 'pemeriksa' || $uri === 'dashboard') ? 'active' : '' ?>">
                 <span class="nav-icon">⌂</span>
@@ -93,13 +101,13 @@ $uri = uri_string();
             </a>
 
             <a href="<?= base_url('pemeriksa/tugas') ?>"
-                class="nav-link <?= str_starts_with($uri, 'pemeriksa/tugas') || str_starts_with($uri, 'pemeriksa/proposal') || str_starts_with($uri, 'pemeriksa/ruangan') || str_starts_with($uri, 'pemeriksa/dana') || str_starts_with($uri, 'pemeriksa/lpj') ? 'active' : '' ?>">
+                class="nav-link <?= (!$isRiwayatNav && (str_starts_with($uri, 'pemeriksa/tugas') || $isDetailUri)) ? 'active' : '' ?>">
                 <span class="nav-icon">▤</span>
                 <span>Inbox Pemeriksaan</span>
             </a>
 
             <a href="<?= base_url('pemeriksa/riwayat') ?>"
-                class="nav-link <?= str_starts_with($uri, 'pemeriksa/riwayat') ? 'active' : '' ?>">
+                class="nav-link <?= $isRiwayatNav ? 'active' : '' ?>">
                 <span class="nav-icon">◷</span>
                 <span>Riwayat Pemeriksaan</span>
             </a>
@@ -112,6 +120,14 @@ $uri = uri_string();
                     <span class="nav-badge"><?= $unreadCount ?></span>
                 <?php endif; ?>
             </a>
+
+<?php if ($roleId === 2): ?>
+            <a href="<?= base_url('pemeriksa/profil') ?>"
+                class="nav-link <?= str_starts_with($uri, 'pemeriksa/profil') ? 'active' : '' ?>">
+                <span class="nav-icon">◉</span>
+                <span>Profil Saya</span>
+            </a>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if ($roleId === 5): ?>

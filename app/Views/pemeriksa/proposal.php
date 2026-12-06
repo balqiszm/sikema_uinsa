@@ -13,6 +13,14 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
     'Perlu Revisi' => 'revisi',
     default => 'diproses',
 };
+$currentRoleId = (int) ($roleId ?? session()->get('id_role'));
+$isProdi       = $currentRoleId === 2;
+$isRiwayat     = !empty($isRiwayatMode);
+$showRabCard   = !$isProdi && $rab && (!empty($items) || (float) ($rab['total_anggaran'] ?? 0) > 0);
+$hasNewerVersion = $isRiwayat
+    && !empty($latestProposal)
+    && !empty($proposal)
+    && (int) $latestProposal['id_proposal'] !== (int) $proposal['id_proposal'];
 ?>
 
 <div class="page-heading">
@@ -22,6 +30,28 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
 
 <?= view('pemeriksa/_messages') ?>
 
+<?php if ($isRiwayat && !empty($riwayatDecision)): ?>
+    <div class="info-banner" style="margin-bottom: 16px;">
+        <div>
+            <strong>Mode Riwayat Pemeriksaan (Baca-Saja)</strong>
+            <p>
+                Keputusan Anda: <strong><?= esc($riwayatDecision['keputusan']) ?></strong>
+                · <?= esc($riwayatDecision['waktu_keputusan']) ?>
+                <?php if (!empty($riwayatDecision['catatan_revisi'])): ?>
+                    · Catatan: <?= esc($riwayatDecision['catatan_revisi']) ?>
+                <?php endif; ?>
+            </p>
+            <?php if ($hasNewerVersion): ?>
+                <p style="margin-top: 6px;">
+                    Menampilkan Proposal versi <strong>v<?= (int) $proposal['versi_revisi'] ?></strong> saat keputusan dibuat.
+                    Pengaju telah mengirim versi terbaru <strong>v<?= (int) $latestProposal['versi_revisi'] ?></strong>
+                    (<?= esc($latestProposal['tanggal_unggah']) ?>) pada pengajuan aktif.
+                </p>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="reviewer-summary">
     <div>
         <h2><?= esc($pengajuan['nama_kegiatan']) ?></h2>
@@ -30,7 +60,7 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
     <span class="status-badge <?= $statusClass ?>"><?= esc($pengajuan['status_pengajuan']) ?></span>
 </div>
 
-<div class="detail-grid-2">
+<div class="<?= $showRabCard ? 'detail-grid-2' : '' ?>">
     <section class="detail-card">
         <h3>Informasi Kegiatan</h3>
         <dl class="detail-kv">
@@ -88,49 +118,53 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
         <?php if ($room): ?>
             <div class="review-files">
                 <h4>Peminjaman Ruangan Terkait</h4>
-                <a href="<?= base_url('pemeriksa/ruangan/' . (int) $room['id_peminjaman']) ?>" class="file-item">
-                    <?= esc($room['kode_peminjaman']) ?> · <?= esc($room['nama_ruangan'] ?: 'Ruangan') ?> · <?= esc($room['status_peminjaman']) ?>
-                    <span class="table-action">Lihat</span>
-                </a>
+                <?php if ($isProdi): ?>
+                    <div class="file-item">
+                        <span><?= esc($room['kode_peminjaman']) ?> · <?= esc($room['nama_ruangan'] ?: 'Ruangan') ?> · <?= esc($room['status_peminjaman']) ?></span>
+                    </div>
+                <?php else: ?>
+                    <a href="<?= base_url('pemeriksa/ruangan/' . (int) $room['id_peminjaman']) ?>" class="file-item">
+                        <?= esc($room['kode_peminjaman']) ?> · <?= esc($room['nama_ruangan'] ?: 'Ruangan') ?> · <?= esc($room['status_peminjaman']) ?>
+                        <span class="table-action">Lihat</span>
+                    </a>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
     </section>
 
+    <?php if ($showRabCard): ?>
     <section class="detail-card">
         <h3>Rencana Anggaran Biaya</h3>
-        <?php if ($rab): ?>
-            <div class="review-total">
-                <span>Total RAB</span>
-                <strong>Rp <?= number_format((float) $rab['total_anggaran'], 0, ',', '.') ?></strong>
-                <span class="status-badge <?= $rab['status_kesesuaian'] === 'Sesuai' ? 'disetujui' : 'diproses' ?>">
-                    <?= esc($rab['status_kesesuaian']) ?>
-                </span>
+        <div class="review-total">
+            <span>Total RAB</span>
+            <strong>Rp <?= number_format((float) $rab['total_anggaran'], 0, ',', '.') ?></strong>
+            <span class="status-badge <?= $rab['status_kesesuaian'] === 'Sesuai' ? 'disetujui' : 'diproses' ?>">
+                <?= esc($rab['status_kesesuaian']) ?>
+            </span>
+        </div>
+        <?php if (!empty($items)): ?>
+            <div class="table-wrapper">
+                <table class="account-table">
+                    <thead>
+                        <tr><th>Uraian</th><th>Jumlah</th><th>Harga Satuan</th><th>Subtotal</th></tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($items as $item): ?>
+                        <tr>
+                            <td><?= esc($item['uraian_item']) ?></td>
+                            <td><?= (int) $item['jumlah'] ?></td>
+                            <td>Rp <?= number_format((float) $item['harga_satuan'], 0, ',', '.') ?></td>
+                            <td>Rp <?= number_format((float) $item['subtotal'], 0, ',', '.') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
             </div>
-            <?php if (!empty($items)): ?>
-                <div class="table-wrapper">
-                    <table class="account-table">
-                        <thead>
-                            <tr><th>Uraian</th><th>Jumlah</th><th>Harga Satuan</th><th>Subtotal</th></tr>
-                        </thead>
-                        <tbody>
-                        <?php foreach ($items as $item): ?>
-                            <tr>
-                                <td><?= esc($item['uraian_item']) ?></td>
-                                <td><?= (int) $item['jumlah'] ?></td>
-                                <td>Rp <?= number_format((float) $item['harga_satuan'], 0, ',', '.') ?></td>
-                                <td>Rp <?= number_format((float) $item['subtotal'], 0, ',', '.') ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php else: ?>
-                <p class="empty-state">Belum ada rincian item RAB.</p>
-            <?php endif; ?>
         <?php else: ?>
-            <p class="empty-state">RAB belum tersedia.</p>
+            <p class="empty-state">Belum ada rincian item RAB.</p>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 </div>
 
 <?php if ($canReview): ?>
@@ -139,7 +173,7 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
             'actionUrl' => base_url('pemeriksa/proposal/' . (int) $pengajuan['id_pengajuan'] . '/keputusan'),
         ]) ?>
     </section>
-<?php else: ?>
+<?php elseif (!$isRiwayat): ?>
     <div class="info-banner">
         <div>
             <strong>Proposal tidak sedang menunggu keputusan Anda.</strong>
@@ -208,7 +242,7 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
     </section>
 </div>
 
-<div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+<div class="form-actions"><a href="<?= esc($backUrl ?? base_url('pemeriksa/tugas')) ?>" class="secondary-button"><?= esc($backLabel ?? 'Kembali ke Inbox') ?></a></div>
 
 <?= view('pemeriksa/_doc_preview_modal') ?>
 

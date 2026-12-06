@@ -13,11 +13,20 @@ $statusClass = match ($lpj['status_verifikasi']) {
     'Perlu Revisi' => 'revisi',
     default => 'diproses',
 };
-$totalRab    = (float) ($rab['total_anggaran'] ?? 0);
-$nominalCair = (float) ($dana['nominal'] ?? 0);
-$totalReal   = (float) ($lpj['total_realisasi'] ?? 0);
-$basisDana   = $nominalCair > 0 ? $nominalCair : $totalRab;
-$sisaDana    = $basisDana - $totalReal;
+$currentRoleId   = (int) ($roleId ?? session()->get('id_role'));
+$isProdi         = $currentRoleId === 2;
+$isRiwayat       = !empty($isRiwayatMode);
+$fileInfo        = $lpjFileInfo ?? ['status' => !empty($lpj['file_lpj']) ? 'valid' : 'not_uploaded'];
+$hasValidLpjFile = ($fileInfo['status'] ?? '') === 'valid';
+$showRealisasi   = !$isProdi && !empty($realisasiItems);
+$totalRab        = (float) ($rab['total_anggaran'] ?? 0);
+$nominalCair     = (float) ($dana['nominal'] ?? 0);
+$totalReal       = (float) ($lpj['total_realisasi'] ?? 0);
+$basisDana       = $nominalCair > 0 ? $nominalCair : $totalRab;
+$sisaDana        = $basisDana - $totalReal;
+$hasNewerLpj     = $isRiwayat
+    && !empty($latestLpj)
+    && (int) $latestLpj['id_lpj'] !== (int) $lpj['id_lpj'];
 ?>
 
 <div class="page-heading">
@@ -27,13 +36,37 @@ $sisaDana    = $basisDana - $totalReal;
             <p><?= esc($lpj['kode_pengajuan']) ?> · <?= esc($lpj['nama_organisasi']) ?></p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/preview') ?>" class="secondary-button">Preview Dokumen</a>
-            <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/unduh') ?>" class="secondary-button">↓ Unduh PDF LPJ</a>
+            <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/preview') . esc($previewQuery ?? '') ?>" class="secondary-button">Preview Dokumen</a>
+            <?php if ($hasValidLpjFile): ?>
+                <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/unduh') ?>" class="secondary-button">↓ Unduh PDF LPJ</a>
+            <?php endif; ?>
         </div>
     </div>
 </div>
 
 <?= view('pemeriksa/_messages') ?>
+
+<?php if ($isRiwayat && !empty($riwayatDecision)): ?>
+    <div class="info-banner" style="margin-bottom: 16px;">
+        <div>
+            <strong>Mode Riwayat Pemeriksaan (Baca-Saja)</strong>
+            <p>
+                Keputusan Anda: <strong><?= esc($riwayatDecision['keputusan']) ?></strong>
+                · <?= esc($riwayatDecision['waktu_keputusan']) ?>
+                <?php if (!empty($riwayatDecision['catatan_revisi'])): ?>
+                    · Catatan: <?= esc($riwayatDecision['catatan_revisi']) ?>
+                <?php endif; ?>
+            </p>
+            <?php if ($hasNewerLpj): ?>
+                <p style="margin-top: 6px;">
+                    Menampilkan LPJ versi <strong>v<?= (int) $lpj['versi_revisi'] ?></strong> saat keputusan dibuat.
+                    Pengaju telah mengirim versi terbaru <strong>v<?= (int) $latestLpj['versi_revisi'] ?></strong>
+                    (<?= esc($latestLpj['status_verifikasi']) ?>) secara terpisah.
+                </p>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="reviewer-summary">
     <div>
@@ -72,27 +105,37 @@ $sisaDana    = $basisDana - $totalReal;
 
         <div class="review-files" style="margin-top: 14px;">
             <h4>Dokumen &amp; Lampiran LPJ</h4>
-            <?php if (!empty($lpj['file_lpj'])): ?>
+            <?php if ($hasValidLpjFile): ?>
                 <div class="file-item">
-                    <span>PDF LPJ Diunggah v<?= (int) $lpj['versi_revisi'] ?></span>
+                    <span>
+                        PDF LPJ Diunggah v<?= (int) $lpj['versi_revisi'] ?>
+                        <?php if (!empty($fileInfo['file_name'])): ?>
+                            · <?= esc($fileInfo['file_name']) ?>
+                        <?php endif; ?>
+                    </span>
                     <div style="display: flex; gap: 6px;">
                         <a href="<?= base_url('pemeriksa/berkas/lpj/' . (int) $lpj['id_lpj']) ?>?mode=preview"
                            class="table-action js-doc-preview"
                            data-preview-url="<?= base_url('pemeriksa/berkas/lpj/' . (int) $lpj['id_lpj']) ?>?mode=preview"
-                           data-download-url="<?= base_url('pemeriksa/berkas/lpj/' . (int) $lpj['id_lpj']) ?>"
+                           data-download-url="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/unduh') ?>"
                            data-doc-title="PDF LPJ Diunggah v<?= (int) $lpj['versi_revisi'] ?>"
                            data-doc-ext="pdf">Lihat</a>
-                        <a href="<?= base_url('pemeriksa/berkas/lpj/' . (int) $lpj['id_lpj']) ?>" class="table-action">Unduh PDF</a>
+                        <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/unduh') ?>" class="table-action">Unduh PDF</a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="info-banner" style="margin: 6px 0;">
+                    <div>
+                        <strong>
+                            <?= match ($fileInfo['status'] ?? 'not_uploaded') {
+                                'file_missing' => 'File fisik dokumen LPJ tidak ditemukan di server.',
+                                'corrupt_pdf'  => 'File dokumen LPJ bukan PDF yang valid atau rusak.',
+                                default        => 'Dokumen LPJ (PDF) belum diunggah oleh Pengaju.',
+                            } ?>
+                        </strong>
                     </div>
                 </div>
             <?php endif; ?>
-            <div class="file-item">
-                <span>Dokumen LPJ Sistem (PDF)</span>
-                <div style="display: flex; gap: 6px;">
-                    <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/preview') ?>" class="table-action">Lihat</a>
-                    <a href="<?= base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/unduh') ?>" class="table-action">Unduh PDF</a>
-                </div>
-            </div>
             <?php foreach ($documents as $document): ?>
                 <?php $docExt = strtolower(pathinfo((string) $document['nama_file'], PATHINFO_EXTENSION)); ?>
                 <div class="file-item">
@@ -131,6 +174,7 @@ $sisaDana    = $basisDana - $totalReal;
     </section>
 </div>
 
+<?php if ($showRealisasi): ?>
 <section class="proposal-card" style="margin-top: 18px;">
     <h3 style="margin-bottom: 12px;">Realisasi Anggaran</h3>
     <div class="table-wrapper">
@@ -146,20 +190,16 @@ $sisaDana    = $basisDana - $totalReal;
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($realisasiItems)): ?>
-                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Belum ada rincian realisasi anggaran terstruktur.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($realisasiItems as $idx => $ri): ?>
-                        <tr>
-                            <td><?= $idx + 1 ?></td>
-                            <td><?= esc($ri['uraian_pengeluaran']) ?></td>
-                            <td>Rp <?= number_format((float) $ri['anggaran_rab'], 0, ',', '.') ?></td>
-                            <td>Rp <?= number_format((float) $ri['realisasi_biaya'], 0, ',', '.') ?></td>
-                            <td>Rp <?= number_format((float) $ri['anggaran_rab'] - (float) $ri['realisasi_biaya'], 0, ',', '.') ?></td>
-                            <td><?= esc($ri['keterangan'] ?: '-') ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                <?php foreach ($realisasiItems as $idx => $ri): ?>
+                    <tr>
+                        <td><?= $idx + 1 ?></td>
+                        <td><?= esc($ri['uraian_pengeluaran']) ?></td>
+                        <td>Rp <?= number_format((float) $ri['anggaran_rab'], 0, ',', '.') ?></td>
+                        <td>Rp <?= number_format((float) $ri['realisasi_biaya'], 0, ',', '.') ?></td>
+                        <td>Rp <?= number_format((float) $ri['anggaran_rab'] - (float) $ri['realisasi_biaya'], 0, ',', '.') ?></td>
+                        <td><?= esc($ri['keterangan'] ?: '-') ?></td>
+                    </tr>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>
@@ -170,6 +210,7 @@ $sisaDana    = $basisDana - $totalReal;
         <div><span class="rab-total-label">Sisa Dana:</span> <strong>Rp <?= number_format($sisaDana, 0, ',', '.') ?></strong></div>
     </div>
 </section>
+<?php endif; ?>
 
 <?php if ($canReview): ?>
     <section class="detail-card review-action-card">
@@ -177,7 +218,7 @@ $sisaDana    = $basisDana - $totalReal;
             'actionUrl' => base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'] . '/keputusan'),
         ]) ?>
     </section>
-<?php else: ?>
+<?php elseif (!$isRiwayat): ?>
     <div class="info-banner">
         <div>
             <strong>LPJ ini tidak sedang menunggu keputusan Anda.</strong>
@@ -191,7 +232,7 @@ $sisaDana    = $basisDana - $totalReal;
     <?= view('pemeriksa/_history', ['history' => $history]) ?>
 </section>
 
-<div class="form-actions"><a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Kembali ke Inbox</a></div>
+<div class="form-actions"><a href="<?= esc($backUrl ?? base_url('pemeriksa/tugas')) ?>" class="secondary-button"><?= esc($backLabel ?? 'Kembali ke Inbox') ?></a></div>
 
 <?= view('pemeriksa/_doc_preview_modal') ?>
 

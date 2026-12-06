@@ -2,7 +2,6 @@
 
 namespace App\Controllers;
 
-use App\Libraries\LpjPdfGenerator;
 use App\Libraries\PemeriksaWorkflow;
 
 class PemeriksaController extends BaseController
@@ -42,6 +41,7 @@ class PemeriksaController extends BaseController
             'stats'      => $stats,
             'taskCounts' => $taskCounts,
             'focus'      => $focus,
+            'roleId'     => $roleId,
         ]);
     }
 
@@ -167,16 +167,21 @@ class PemeriksaController extends BaseController
 
         $db = \Config\Database::connect();
 
-        $orgRows = $db->table('keputusan k')
+        $orgBuilder = $db->table('keputusan k')
             ->select('COALESCE(op.nama_organisasi, om.nama_organisasi) AS nama_organisasi', false)
             ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = k.id_pengajuan', 'left')
             ->join('organisasi op', 'op.id_organisasi = pk.id_organisasi', 'left')
             ->join('peminjaman_ruangan pm', 'pm.id_peminjaman = k.id_peminjaman', 'left')
             ->join('pengguna pu', 'pu.id_pengguna = pm.id_pengaju', 'left')
             ->join('organisasi om', 'om.id_organisasi = pu.id_organisasi', 'left')
-            ->where('k.id_pemeriksa', $actorId)
-            ->get()
-            ->getResultArray();
+            ->where('k.id_pemeriksa', $actorId);
+        if ($allowedObjects !== []) {
+            $orgBuilder->whereIn('k.objek_pemeriksaan', $allowedObjects);
+        }
+        if ($roleId === 2) {
+            $orgBuilder->where('op.jenis_organisasi', 'HIMA');
+        }
+        $orgRows = $orgBuilder->get()->getResultArray();
         $availableOrgs = [];
         foreach ($orgRows as $or) {
             $orgName = trim((string) ($or['nama_organisasi'] ?? ''));
@@ -202,6 +207,9 @@ class PemeriksaController extends BaseController
 
         if ($allowedObjects !== []) {
             $builder->whereIn('k.objek_pemeriksaan', $allowedObjects);
+        }
+        if ($roleId === 2) {
+            $builder->where('op.jenis_organisasi', 'HIMA');
         }
         if ($objekFilter !== '') {
             $builder->where('k.objek_pemeriksaan', $objekFilter);
@@ -236,12 +244,19 @@ class PemeriksaController extends BaseController
         foreach ($history as &$item) {
             $item['reference'] = $item['kode_peminjaman'] ?: $item['kode_pengajuan'];
             $item['name'] = $item['keperluan'] ?: $item['nama_kegiatan'];
-            $item['url'] = match ($item['objek_pemeriksaan']) {
+            $riwayatQuery = '?' . http_build_query([
+                'from'      => 'riwayat',
+                'keputusan' => (int) $item['id_keputusan'],
+            ]);
+            $baseDetailUrl = match ($item['objek_pemeriksaan']) {
                 'Peminjaman Ruangan' => base_url('pemeriksa/ruangan/' . (int) $item['id_peminjaman']),
                 'Pengajuan Dana'     => $this->fundDetailUrl((int) $item['id_pengajuan']),
-                'LPJ'                 => $this->lpjDetailUrl((int) $item['id_pengajuan']),
+                'LPJ'                => $this->lpjDetailUrl((int) $item['id_pengajuan'], (string) ($item['waktu_keputusan'] ?? '')),
                 default              => base_url('pemeriksa/proposal/' . (int) $item['id_pengajuan']),
             };
+            $item['url'] = $baseDetailUrl === base_url('pemeriksa/tugas')
+                ? $baseDetailUrl
+                : $baseDetailUrl . $riwayatQuery;
         }
         unset($item);
 
@@ -319,13 +334,34 @@ class PemeriksaController extends BaseController
                 ->with('error', 'Proposal tidak ditemukan atau berada di luar kewenangan Anda.');
         }
 
-        $db       = \Config\Database::connect();
-        $rab      = $db->table('rab')->where('id_pengajuan', $id)->get()->getRowArray();
-        $proposal = $db->table('proposal')
+        $riwayatCtx = $this->resolveRiwayatContext('Proposal', $id, null);
+        if ($riwayatCtx['invalid']) {
+            return redirect()->to(base_url('pemeriksa/riwayat'))
+                ->with('error', 'Data riwayat keputusan tidak ditemukan atau bukan milik Anda.');
+        }
+
+        $db             = \Config\Database::connect();
+        $rab            = $db->table('rab')->where('id_pengajuan', $id)->get()->getRowArray();
+        $latestProposal = $db->table('proposal')
             ->where('id_pengajuan', $id)
             ->orderBy('versi_revisi', 'DESC')
+            ->orderBy('id_proposal', 'DESC')
             ->get()
             ->getRowArray();
+        $proposal = $latestProposal;
+        if ($riwayatCtx['isRiwayatMode'] && !empty($riwayatCtx['decision']['waktu_keputusan'])) {
+            $versionAtDecision = $db->table('proposal')
+                ->where('id_pengajuan', $id)
+                ->where('tanggal_unggah <=', $riwayatCtx['decision']['waktu_keputusan'])
+                ->orderBy('tanggal_unggah', 'DESC')
+                ->orderBy('versi_revisi', 'DESC')
+                ->orderBy('id_proposal', 'DESC')
+                ->get()
+                ->getRowArray();
+            if ($versionAtDecision) {
+                $proposal = $versionAtDecision;
+            }
+        }
         $documents = $db->table('dokumen_pendukung')
             ->where('id_pengajuan', $id)
             ->where('id_lpj IS NULL', null, false)
@@ -357,25 +393,40 @@ class PemeriksaController extends BaseController
             ->get()
             ->getRowArray();
 
+        $isRiwayatMode = $riwayatCtx['isRiwayatMode'];
+
         return view('pemeriksa/proposal', [
-            'pengajuan' => $pengajuan,
-            'rab'       => $rab,
-            'items'     => $rab ? $db->table('rab_item')->where('id_rab', $rab['id_rab'])->get()->getResultArray() : [],
-            'proposal'  => $proposal,
-            'documents' => $documents,
-            'room'      => $room,
-            'decisions' => $decisions,
-            'history'   => $history,
-            'canReview' => $this->isAssignedProposal($pengajuan),
-            'canIssueSk' => $this->canIssueProposalSk($pengajuan, $sk),
-            'sk'        => $sk,
+            'pengajuan'       => $pengajuan,
+            'rab'             => $rab,
+            'items'           => $rab ? $db->table('rab_item')->where('id_rab', $rab['id_rab'])->get()->getResultArray() : [],
+            'proposal'        => $proposal,
+            'latestProposal'  => $latestProposal,
+            'documents'       => $documents,
+            'room'            => $room,
+            'decisions'       => $decisions,
+            'history'         => $history,
+            'canReview'       => !$isRiwayatMode && $this->isAssignedProposal($pengajuan),
+            'canIssueSk'      => !$isRiwayatMode && $this->canIssueProposalSk($pengajuan, $sk),
+            'sk'              => $sk,
+            'roleId'          => $roleId,
+            'isRiwayatMode'   => $isRiwayatMode,
+            'riwayatDecision' => $riwayatCtx['decision'],
+            'backUrl'         => $riwayatCtx['backUrl'],
+            'backLabel'       => $riwayatCtx['backLabel'],
         ]);
     }
 
     public function ruangan(int $id)
     {
-        $peminjaman = $this->getRoom($id);
         $roleId = (int) session()->get('id_role');
+        if ($roleId === 2) {
+            $body = is_file(APPPATH . 'Views/errors/403.php')
+                ? view('errors/403')
+                : '403 Forbidden – Prodi tidak memiliki akses detail peminjaman ruangan.';
+            return $this->response->setStatusCode(403)->setBody($body);
+        }
+
+        $peminjaman = $this->getRoom($id);
         $canViewLinkedRoom = $peminjaman
             && !empty($peminjaman['jenis_organisasi'])
             && !empty($peminjaman['id_pengajuan'])
@@ -383,6 +434,12 @@ class PemeriksaController extends BaseController
         if (!$peminjaman || ($roleId !== 3 && !$canViewLinkedRoom)) {
             return redirect()->to(base_url('pemeriksa/tugas'))
                 ->with('error', 'Permohonan ruangan tidak ditemukan atau berada di luar kewenangan Anda.');
+        }
+
+        $riwayatCtx = $this->resolveRiwayatContext('Peminjaman Ruangan', null, $id);
+        if ($riwayatCtx['invalid']) {
+            return redirect()->to(base_url('pemeriksa/riwayat'))
+                ->with('error', 'Data riwayat keputusan tidak ditemukan atau bukan milik Anda.');
         }
 
         $db = \Config\Database::connect();
@@ -408,15 +465,21 @@ class PemeriksaController extends BaseController
             ->get()
             ->getRowArray();
 
+        $isRiwayatMode = $riwayatCtx['isRiwayatMode'];
+
         return view('pemeriksa/ruangan', [
-            'peminjaman' => $peminjaman,
-            'decisions'  => $decisions,
-            'history'    => $history,
-            'canReview'  => $roleId === 3 && in_array($peminjaman['status_peminjaman'], ['Diajukan', 'Diproses'], true),
-            'canIssue'   => $roleId === 3 && $peminjaman['status_peminjaman'] === 'Disetujui' && !$nodin,
+            'peminjaman'      => $peminjaman,
+            'decisions'       => $decisions,
+            'history'         => $history,
+            'canReview'       => !$isRiwayatMode && $roleId === 3 && in_array($peminjaman['status_peminjaman'], ['Diajukan', 'Diproses'], true),
+            'canIssue'        => !$isRiwayatMode && $roleId === 3 && $peminjaman['status_peminjaman'] === 'Disetujui' && !$nodin,
             'canViewProposal' => !empty($peminjaman['id_pengajuan'])
                 && PemeriksaWorkflow::canViewProposal($roleId, (string) $peminjaman['jenis_organisasi']),
-            'nodin'      => $nodin,
+            'nodin'           => $nodin,
+            'isRiwayatMode'   => $isRiwayatMode,
+            'riwayatDecision' => $riwayatCtx['decision'],
+            'backUrl'         => $riwayatCtx['backUrl'],
+            'backLabel'       => $riwayatCtx['backLabel'],
         ]);
     }
 
@@ -426,6 +489,12 @@ class PemeriksaController extends BaseController
         if (!$dana || PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) !== (int) session()->get('id_role')) {
             return redirect()->to(base_url('pemeriksa/tugas'))
                 ->with('error', 'Pengajuan dana tidak ditemukan atau berada di luar kewenangan Anda.');
+        }
+
+        $riwayatCtx = $this->resolveRiwayatContext('Pengajuan Dana', (int) $dana['id_pengajuan'], null);
+        if ($riwayatCtx['invalid']) {
+            return redirect()->to(base_url('pemeriksa/riwayat'))
+                ->with('error', 'Data riwayat keputusan tidak ditemukan atau bukan milik Anda.');
         }
 
         $db = \Config\Database::connect();
@@ -458,21 +527,29 @@ class PemeriksaController extends BaseController
             ->get()
             ->getResultArray();
 
+        $isRiwayatMode = $riwayatCtx['isRiwayatMode'];
+
         return view('pemeriksa/dana', [
-            'dana'       => $dana,
-            'items'      => $db->table('rab_item')->where('id_rab', $dana['id_rab'])->get()->getResultArray(),
-            'proposalFile' => $proposalFile,
-            'documents'  => $documents,
-            'decisions'  => $decisions,
-            'history'    => $history,
-            'canReview'  => in_array($dana['status_pemeriksaan'], ['Diajukan', 'Diproses'], true),
-            'canIssueSk' => PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) === (int) session()->get('id_role')
+            'dana'                  => $dana,
+            'items'                 => $db->table('rab_item')->where('id_rab', $dana['id_rab'])->get()->getResultArray(),
+            'proposalFile'          => $proposalFile,
+            'documents'             => $documents,
+            'decisions'             => $decisions,
+            'history'               => $history,
+            'canReview'             => !$isRiwayatMode && in_array($dana['status_pemeriksaan'], ['Diajukan', 'Diproses'], true),
+            'canIssueSk'            => !$isRiwayatMode
+                && PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) === (int) session()->get('id_role')
                 && $dana['status_pemeriksaan'] === 'Disetujui'
                 && !$sk,
-            'canRecordDisbursement' => PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) === (int) session()->get('id_role')
+            'canRecordDisbursement' => !$isRiwayatMode
+                && PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) === (int) session()->get('id_role')
                 && $dana['status_pemeriksaan'] === 'Disetujui'
                 && ($dana['status_pencairan'] ?? '') !== 'Cair',
-            'sk'         => $sk,
+            'sk'                    => $sk,
+            'isRiwayatMode'         => $isRiwayatMode,
+            'riwayatDecision'       => $riwayatCtx['decision'],
+            'backUrl'               => $riwayatCtx['backUrl'],
+            'backLabel'             => $riwayatCtx['backLabel'],
         ]);
     }
 
@@ -485,8 +562,14 @@ class PemeriksaController extends BaseController
                 ->with('error', 'LPJ tidak ditemukan atau berada di luar kewenangan Anda.');
         }
 
-        $db = \Config\Database::connect();
         $idPengajuan = (int) $lpj['id_pengajuan'];
+        $riwayatCtx  = $this->resolveRiwayatContext('LPJ', $idPengajuan, null);
+        if ($riwayatCtx['invalid']) {
+            return redirect()->to(base_url('pemeriksa/riwayat'))
+                ->with('error', 'Data riwayat keputusan tidak ditemukan atau bukan milik Anda.');
+        }
+
+        $db = \Config\Database::connect();
         $documents = $db->table('dokumen_pendukung')
             ->where('id_lpj', $id)
             ->orderBy('id_dokumen', 'ASC')
@@ -527,107 +610,155 @@ class PemeriksaController extends BaseController
             ->orderBy('id_lpj', 'DESC')
             ->get()
             ->getRowArray();
-        $canReview = $latestLpj
+        $isRiwayatMode = $riwayatCtx['isRiwayatMode'];
+        $canReview = !$isRiwayatMode
+            && $latestLpj
             && (int) $latestLpj['id_lpj'] === $id
             && $lpj['status_verifikasi'] === 'Belum Diperiksa';
 
+        $previewParams = [];
+        if ($isRiwayatMode) {
+            $previewParams['from'] = 'riwayat';
+            if (!empty($riwayatCtx['decision']['id_keputusan'])) {
+                $previewParams['keputusan'] = (int) $riwayatCtx['decision']['id_keputusan'];
+            }
+        }
+        $previewQuery = $previewParams ? '?' . http_build_query($previewParams) : '';
+
         return view('pemeriksa/lpj', [
-            'lpj'            => $lpj,
-            'documents'      => $documents,
-            'realisasiItems' => $realisasiItems,
-            'rab'            => $rab ?: null,
-            'dana'           => $dana ?: null,
-            'sk'             => $sk ?: null,
-            'nodin'          => $nodin ?: null,
-            'decisions'      => $decisions,
-            'history'        => $this->getProjectHistory($idPengajuan),
-            'canReview'      => $canReview,
+            'lpj'             => $lpj,
+            'latestLpj'       => $latestLpj ?: null,
+            'documents'       => $documents,
+            'realisasiItems'  => $realisasiItems,
+            'rab'             => $rab ?: null,
+            'dana'            => $dana ?: null,
+            'sk'              => $sk ?: null,
+            'nodin'           => $nodin ?: null,
+            'decisions'       => $decisions,
+            'history'         => $this->getProjectHistory($idPengajuan),
+            'canReview'       => $canReview,
+            'roleId'          => $roleId,
+            'lpjFileInfo'     => $this->inspectUploadedPdf($lpj['file_lpj'] ?? null),
+            'isRiwayatMode'   => $isRiwayatMode,
+            'riwayatDecision' => $riwayatCtx['decision'],
+            'backUrl'         => $riwayatCtx['backUrl'],
+            'backLabel'       => $riwayatCtx['backLabel'],
+            'previewQuery'    => $previewQuery,
         ]);
     }
 
     public function previewLpj(int $id)
     {
-        $lpj = $this->getLpjReview($id);
+        $lpj    = $this->getLpjReview($id);
         $roleId = (int) session()->get('id_role');
-        if (!$lpj || $lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
-            return redirect()->to(base_url('pemeriksa/tugas'))
-                ->with('error', 'LPJ tidak ditemukan atau berada di luar kewenangan Anda.');
+
+        $backParams = [];
+        if ($this->request->getGet('from') === 'riwayat') {
+            $backParams['from'] = 'riwayat';
+            $keputusanId = (int) $this->request->getGet('keputusan');
+            if ($keputusanId > 0) {
+                $backParams['keputusan'] = $keputusanId;
+            }
+        }
+        $detailBackUrl = base_url('pemeriksa/lpj/' . $id) . ($backParams ? '?' . http_build_query($backParams) : '');
+
+        if (!$lpj) {
+            return $this->response->setStatusCode(404)->setBody(view('pemeriksa/lpj_preview', [
+                'pengajuan'   => ['id_pengajuan' => 0, 'kode_pengajuan' => '-', 'nama_kegiatan' => 'Tidak Ditemukan'],
+                'lpj'         => null,
+                'hasFile'     => false,
+                'errorType'   => 'metadata_missing',
+                'fileMissing' => false,
+                'fileName'    => null,
+                'fileSizeKb'  => null,
+                'previewUrl'  => null,
+                'downloadUrl' => null,
+                'backUrl'     => base_url('pemeriksa/tugas'),
+            ]));
         }
 
-        $data = $this->buildLpjPdfPayload($lpj);
+        if ($lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
+            return $this->response->setStatusCode(403)->setBody(view('pemeriksa/lpj_preview', [
+                'pengajuan'   => ['id_pengajuan' => (int) $lpj['id_pengajuan'], 'kode_pengajuan' => '-', 'nama_kegiatan' => 'Akses Ditolak'],
+                'lpj'         => null,
+                'hasFile'     => false,
+                'errorType'   => 'forbidden',
+                'fileMissing' => false,
+                'fileName'    => null,
+                'fileSizeKb'  => null,
+                'previewUrl'  => null,
+                'downloadUrl' => null,
+                'backUrl'     => base_url('pemeriksa/tugas'),
+            ]));
+        }
 
-        return view('pengaju/lpj/preview', [
-            'pengajuan'      => $data['pengajuan'],
-            'lpj'            => $data['lpj'],
-            'rab'            => $data['rab'],
-            'dana'           => $data['dana'],
-            'sk'             => $data['sk'],
-            'nodin'          => $data['nodin'],
-            'realisasiItems' => $data['realisasi'],
-            'pendukung'      => $data['documents'],
-            'verifikator'    => ['label' => $data['verifikator']],
-            'backUrl'        => base_url('pemeriksa/lpj/' . $id),
-            'downloadUrl'    => base_url('pemeriksa/lpj/' . $id . '/unduh'),
+        $fileInfo   = $this->inspectUploadedPdf($lpj['file_lpj'] ?? null);
+        $hasFile    = $fileInfo['status'] === 'valid';
+        $errorType  = $hasFile ? null : $fileInfo['status'];
+        $previewUrl = $hasFile ? base_url('pemeriksa/berkas/lpj/' . $id) . '?mode=preview' : null;
+        $downloadUrl = $hasFile ? base_url('pemeriksa/lpj/' . $id . '/unduh') : null;
+
+        return view('pemeriksa/lpj_preview', [
+            'pengajuan'   => [
+                'id_pengajuan'   => (int) $lpj['id_pengajuan'],
+                'kode_pengajuan' => $lpj['kode_pengajuan'],
+                'nama_kegiatan'  => $lpj['nama_kegiatan'],
+            ],
+            'lpj'         => $lpj,
+            'hasFile'     => $hasFile,
+            'errorType'   => $errorType,
+            'fileMissing' => $errorType === 'file_missing',
+            'fileName'    => $fileInfo['file_name'],
+            'fileSizeKb'  => $fileInfo['size_kb'],
+            'previewUrl'  => $previewUrl,
+            'downloadUrl' => $downloadUrl,
+            'backUrl'     => $detailBackUrl,
         ]);
     }
 
     public function unduhLpj(int $id)
     {
-        $lpj = $this->getLpjReview($id);
+        $lpj    = $this->getLpjReview($id);
         $roleId = (int) session()->get('id_role');
-        if (!$lpj || $lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
-            return redirect()->to(base_url('pemeriksa/tugas'))
-                ->with('error', 'LPJ tidak ditemukan atau berada di luar kewenangan Anda.');
+
+        if (!$lpj) {
+            return $this->response->setStatusCode(404)
+                ->setContentType('text/plain', 'UTF-8')
+                ->setBody('Data LPJ tidak ditemukan.');
         }
 
-        $data     = $this->buildLpjPdfPayload($lpj);
-        $pdf      = LpjPdfGenerator::buildPdf($data);
+        if ($lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
+            return $this->response->setStatusCode(403)
+                ->setContentType('text/plain', 'UTF-8')
+                ->setBody('Anda tidak memiliki hak akses untuk mengunduh dokumen LPJ ini.');
+        }
+
+        $fileInfo = $this->inspectUploadedPdf($lpj['file_lpj'] ?? null);
+        if ($fileInfo['status'] === 'not_uploaded') {
+            return $this->response->setStatusCode(422)
+                ->setContentType('text/plain', 'UTF-8')
+                ->setBody('Dokumen LPJ belum diunggah oleh Pengaju.');
+        }
+        if ($fileInfo['status'] === 'file_missing') {
+            return $this->response->setStatusCode(404)
+                ->setContentType('text/plain', 'UTF-8')
+                ->setBody('File fisik dokumen LPJ tidak ditemukan di penyimpanan server.');
+        }
+        if ($fileInfo['status'] === 'corrupt_pdf' || empty($fileInfo['full_path'])) {
+            return $this->response->setStatusCode(422)
+                ->setContentType('text/plain', 'UTF-8')
+                ->setBody('File bukan PDF yang valid atau rusak sehingga tidak dapat diunduh.');
+        }
+
         $filename = 'LPJ_' . preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $lpj['kode_pengajuan']) . '.pdf';
 
+        $fileSize = (int) filesize($fileInfo['full_path']);
         return $this->response
+            ->setStatusCode(200)
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-            ->setBody($pdf);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function buildLpjPdfPayload(array $lpj): array
-    {
-        $db          = \Config\Database::connect();
-        $idPengajuan = (int) $lpj['id_pengajuan'];
-        $idLpj       = (int) $lpj['id_lpj'];
-        $pengajuan   = $this->getProposal($idPengajuan) ?: $lpj;
-        $rab         = $db->table('rab')->where('id_pengajuan', $idPengajuan)->get()->getRowArray();
-        $dana        = $db->table('pengajuan_dana')->where('id_pengajuan', $idPengajuan)->orderBy('id_dana', 'DESC')->get()->getRowArray();
-        $sk          = $db->table('nodin_sk')->where('id_pengajuan', $idPengajuan)->where('jenis_dokumen', 'SK')->orderBy('tanggal_terbit', 'DESC')->get()->getRowArray();
-        $nodin       = $db->table('nodin_sk ns')
-            ->select('ns.*')
-            ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
-            ->where('ns.jenis_dokumen', 'Nota Dinas')
-            ->groupStart()
-                ->where('ns.id_pengajuan', $idPengajuan)
-                ->orWhere('pr.id_pengajuan', $idPengajuan)
-            ->groupEnd()
-            ->orderBy('ns.tanggal_terbit', 'DESC')
-            ->get()
-            ->getRowArray();
-        $realisasi = $db->table('lpj_realisasi')->where('id_lpj', $idLpj)->orderBy('id_realisasi', 'ASC')->get()->getResultArray();
-        $documents = $db->table('dokumen_pendukung')->where('id_lpj', $idLpj)->orderBy('id_dokumen', 'ASC')->get()->getResultArray();
-        $verifRole = PemeriksaWorkflow::lpjReviewerRole((string) ($lpj['jenis_organisasi'] ?? '')) ?? 4;
-
-        return [
-            'pengajuan'   => $pengajuan,
-            'lpj'         => $lpj,
-            'rab'         => $rab ?: null,
-            'dana'        => $dana ?: null,
-            'sk'          => $sk ?: null,
-            'nodin'       => $nodin ?: null,
-            'realisasi'   => $realisasi,
-            'documents'   => $documents,
-            'verifikator' => PemeriksaWorkflow::stageForRole($verifRole) ?? 'Pemeriksa',
-        ];
+            ->setHeader('Content-Length', (string) $fileSize)
+            ->setBody((string) file_get_contents($fileInfo['full_path']));
     }
 
     public function putusanProposal(int $id)
@@ -842,10 +973,12 @@ class PemeriksaController extends BaseController
             $row = $this->getLpjReview($id);
             if ($row && $row['status_verifikasi'] !== 'Draft' && PemeriksaWorkflow::lpjReviewerRole($row['jenis_organisasi']) === $roleId) {
                 if (empty($row['file_lpj'])) {
-                    return $this->unduhLpj($id);
+                    return $this->response->setStatusCode(422)
+                        ->setContentType('text/plain', 'UTF-8')
+                        ->setBody('Dokumen LPJ belum diunggah oleh Pengaju.');
                 }
                 $relativePath = $row['file_lpj'];
-                $downloadName = 'LPJ_' . $row['kode_pengajuan'] . '.pdf';
+                $downloadName = 'LPJ_' . preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $row['kode_pengajuan']) . '.pdf';
             }
         } elseif ($type === 'lpj-pendukung') {
             $row = $db->table('dokumen_pendukung dp')
@@ -911,10 +1044,63 @@ class PemeriksaController extends BaseController
                 'png'         => 'image/png',
                 default       => null,
             };
+            if ($mime === 'application/pdf') {
+                $fileSize = (int) filesize($fullPath);
+                $fh       = @fopen($fullPath, 'rb');
+                $magic    = $fh ? fread($fh, 5) : '';
+                if ($fh) {
+                    fclose($fh);
+                }
+                if ($fileSize <= 0 || $magic !== '%PDF-') {
+                    return $this->response->setStatusCode(422)
+                        ->setContentType('text/plain', 'UTF-8')
+                        ->setBody('File bukan PDF yang valid atau rusak sehingga tidak dapat dibaca.');
+                }
+
+                $safeName    = str_replace('"', '', $downloadName);
+                $rangeHeader = $this->request->getHeaderLine('Range');
+                if ($rangeHeader !== '' && preg_match('/bytes=(\d*)-(\d*)/i', $rangeHeader, $m)) {
+                    $start = $m[1] !== '' ? (int) $m[1] : 0;
+                    $end   = $m[2] !== '' ? (int) $m[2] : ($fileSize - 1);
+                    if ($m[1] === '' && $m[2] !== '') {
+                        $suffixLen = (int) $m[2];
+                        $start     = max(0, $fileSize - $suffixLen);
+                        $end       = $fileSize - 1;
+                    }
+                    $end = min($end, $fileSize - 1);
+                    if ($start > $end || $start >= $fileSize) {
+                        return $this->response->setStatusCode(416)
+                            ->setHeader('Content-Range', 'bytes */' . $fileSize);
+                    }
+                    $length = $end - $start + 1;
+                    $fp     = fopen($fullPath, 'rb');
+                    fseek($fp, $start);
+                    $chunk = fread($fp, $length);
+                    fclose($fp);
+
+                    return $this->response->setStatusCode(206)
+                        ->setHeader('Content-Type', 'application/pdf')
+                        ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
+                        ->setHeader('Accept-Ranges', 'bytes')
+                        ->setHeader('Content-Range', 'bytes ' . $start . '-' . $end . '/' . $fileSize)
+                        ->setHeader('Content-Length', (string) $length)
+                        ->setHeader('Cache-Control', 'private, max-age=0, must-revalidate')
+                        ->setBody((string) $chunk);
+                }
+
+                return $this->response->setStatusCode(200)
+                    ->setHeader('Content-Type', 'application/pdf')
+                    ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
+                    ->setHeader('Accept-Ranges', 'bytes')
+                    ->setHeader('Content-Length', (string) $fileSize)
+                    ->setHeader('Cache-Control', 'private, max-age=0, must-revalidate')
+                    ->setBody((string) file_get_contents($fullPath));
+            }
             if ($mime !== null) {
                 return $this->response
                     ->setHeader('Content-Type', $mime)
                     ->setHeader('Content-Disposition', 'inline; filename="' . str_replace('"', '', $downloadName) . '"')
+                    ->setHeader('Content-Length', (string) filesize($fullPath))
                     ->setBody((string) file_get_contents($fullPath));
             }
         }
@@ -1078,6 +1264,11 @@ class PemeriksaController extends BaseController
 
     private function simpanKeputusan(string $type, int $id)
     {
+        if (strtolower(trim((string) $this->request->getGetPost('from'))) === 'riwayat') {
+            return redirect()->to(base_url('pemeriksa/riwayat'))
+                ->with('error', 'Halaman riwayat pemeriksaan bersifat baca-saja dan tidak dapat mengirim keputusan baru.');
+        }
+
         $action = trim((string) $this->request->getPost('keputusan'));
         $note   = trim((string) $this->request->getPost('catatan'));
 
@@ -1542,18 +1733,150 @@ class PemeriksaController extends BaseController
         return $row ?: null;
     }
 
-    private function lpjDetailUrl(int $idPengajuan): string
+    private function lpjDetailUrl(int $idPengajuan, ?string $decisionTimestamp = null): string
     {
-        $lpj = \Config\Database::connect()->table('lpj')
-            ->where('id_pengajuan', $idPengajuan)
-            ->orderBy('versi_revisi', 'DESC')
-            ->orderBy('id_lpj', 'DESC')
-            ->get()
-            ->getRowArray();
+        $db = \Config\Database::connect();
+        $lpj = null;
+
+        if ($decisionTimestamp !== null && $decisionTimestamp !== '') {
+            $lpj = $db->table('lpj')
+                ->where('id_pengajuan', $idPengajuan)
+                ->where('status_verifikasi !=', 'Draft')
+                ->where('tanggal_unggah <=', $decisionTimestamp)
+                ->orderBy('tanggal_unggah', 'DESC')
+                ->orderBy('versi_revisi', 'DESC')
+                ->orderBy('id_lpj', 'DESC')
+                ->get()
+                ->getRowArray();
+        }
+
+        if (!$lpj) {
+            $lpj = $db->table('lpj')
+                ->where('id_pengajuan', $idPengajuan)
+                ->where('status_verifikasi !=', 'Draft')
+                ->orderBy('versi_revisi', 'DESC')
+                ->orderBy('id_lpj', 'DESC')
+                ->get()
+                ->getRowArray();
+        }
 
         return $lpj
             ? base_url('pemeriksa/lpj/' . (int) $lpj['id_lpj'])
             : base_url('pemeriksa/tugas');
+    }
+
+    /**
+     * @return array{isRiwayatMode: bool, invalid: bool, decision: ?array, backUrl: string, backLabel: string}
+     */
+    private function resolveRiwayatContext(string $objek, ?int $idPengajuan, ?int $idPeminjaman): array
+    {
+        $from = strtolower(trim((string) $this->request->getGet('from')));
+        if ($from !== 'riwayat') {
+            return [
+                'isRiwayatMode' => false,
+                'invalid'       => false,
+                'decision'      => null,
+                'backUrl'       => base_url('pemeriksa/tugas'),
+                'backLabel'     => 'Kembali ke Inbox',
+            ];
+        }
+
+        $actorId     = (int) session()->get('id_pengguna');
+        $keputusanId = (int) $this->request->getGet('keputusan');
+        $builder     = \Config\Database::connect()
+            ->table('keputusan k')
+            ->select('k.*, p.nama AS nama_pemeriksa, r.nama_role AS role_pemeriksa')
+            ->join('pengguna p', 'p.id_pengguna = k.id_pemeriksa', 'left')
+            ->join('role r', 'r.id_role = p.id_role', 'left')
+            ->where('k.id_pemeriksa', $actorId)
+            ->where('k.objek_pemeriksaan', $objek);
+
+        if ($idPeminjaman !== null) {
+            $builder->where('k.id_peminjaman', $idPeminjaman);
+        } elseif ($idPengajuan !== null) {
+            $builder->where('k.id_pengajuan', $idPengajuan);
+        }
+
+        if ($keputusanId > 0) {
+            $builder->where('k.id_keputusan', $keputusanId);
+        } else {
+            $builder->orderBy('k.waktu_keputusan', 'DESC')
+                ->orderBy('k.id_keputusan', 'DESC');
+        }
+
+        $decision = $builder->get()->getRowArray();
+        if (!$decision) {
+            return [
+                'isRiwayatMode' => true,
+                'invalid'       => true,
+                'decision'      => null,
+                'backUrl'       => base_url('pemeriksa/riwayat'),
+                'backLabel'     => 'Kembali ke Riwayat',
+            ];
+        }
+
+        return [
+            'isRiwayatMode' => true,
+            'invalid'       => false,
+            'decision'      => $decision,
+            'backUrl'       => base_url('pemeriksa/riwayat'),
+            'backLabel'     => 'Kembali ke Riwayat',
+        ];
+    }
+
+    /**
+     * @return array{status: 'valid'|'not_uploaded'|'file_missing'|'corrupt_pdf', full_path: ?string, file_name: ?string, size_kb: ?float}
+     */
+    private function inspectUploadedPdf(?string $relativePath): array
+    {
+        $relativePath = trim((string) $relativePath);
+        if ($relativePath === '') {
+            return [
+                'status'    => 'not_uploaded',
+                'full_path' => null,
+                'file_name' => null,
+                'size_kb'   => null,
+            ];
+        }
+
+        $uploadRoot = realpath(WRITEPATH . 'uploads');
+        $fullPath   = realpath(WRITEPATH . ltrim($relativePath, '/\\'));
+        $prefix     = $uploadRoot ? $uploadRoot . DIRECTORY_SEPARATOR : '';
+
+        if (!$uploadRoot || !$fullPath || !is_file($fullPath)
+            || strncasecmp($fullPath, $prefix, strlen($prefix)) !== 0
+        ) {
+            return [
+                'status'    => 'file_missing',
+                'full_path' => null,
+                'file_name' => basename($relativePath),
+                'size_kb'   => null,
+            ];
+        }
+
+        $fileSize = (int) filesize($fullPath);
+        $ext      = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $fh       = @fopen($fullPath, 'rb');
+        $magic    = $fh ? fread($fh, 5) : '';
+        if ($fh) {
+            fclose($fh);
+        }
+
+        if ($ext !== 'pdf' || $fileSize <= 0 || $magic !== '%PDF-') {
+            return [
+                'status'    => 'corrupt_pdf',
+                'full_path' => null,
+                'file_name' => basename($fullPath),
+                'size_kb'   => round($fileSize / 1024, 1),
+            ];
+        }
+
+        return [
+            'status'    => 'valid',
+            'full_path' => $fullPath,
+            'file_name' => basename($fullPath),
+            'size_kb'   => round($fileSize / 1024, 1),
+        ];
     }
 
     private function isAssignedProposal(array $proposal): bool
@@ -1652,11 +1975,30 @@ class PemeriksaController extends BaseController
 
     private function getDecisionSummary(): array
     {
-        $rows = \Config\Database::connect()
-            ->table('keputusan')
-            ->select('keputusan, COUNT(*) AS total')
-            ->where('id_pemeriksa', (int) session()->get('id_pengguna'))
-            ->groupBy('keputusan')
+        $roleId  = (int) session()->get('id_role');
+        $actorId = (int) session()->get('id_pengguna');
+        $allowedObjects = match ($roleId) {
+            2 => ['Proposal', 'LPJ'],
+            3 => ['Proposal', 'Peminjaman Ruangan', 'Pengajuan Dana', 'LPJ'],
+            4 => ['Proposal', 'Pengajuan Dana', 'LPJ'],
+            default => [],
+        };
+
+        $builder = \Config\Database::connect()
+            ->table('keputusan k')
+            ->select('k.keputusan, COUNT(*) AS total')
+            ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = k.id_pengajuan', 'left')
+            ->join('organisasi op', 'op.id_organisasi = pk.id_organisasi', 'left')
+            ->where('k.id_pemeriksa', $actorId);
+
+        if ($allowedObjects !== []) {
+            $builder->whereIn('k.objek_pemeriksaan', $allowedObjects);
+        }
+        if ($roleId === 2) {
+            $builder->where('op.jenis_organisasi', 'HIMA');
+        }
+
+        $rows = $builder->groupBy('k.keputusan')
             ->get()
             ->getResultArray();
 
