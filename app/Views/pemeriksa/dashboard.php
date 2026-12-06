@@ -35,31 +35,6 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
 <?php $isProdi = ((int) ($roleId ?? session()->get('id_role')) === 2); ?>
 <?php $isWarek = ((int) ($roleId ?? session()->get('id_role')) === 4); ?>
 
-<?php if (!$isProdi && !$isWarek): ?>
-<section class="reviewer-section">
-    <div class="reviewer-section-heading">
-        <div>
-            <h2>Tugas Menunggu per Jenis</h2>
-            <p>Pilih jenis tugas untuk membuka daftar pemeriksaan yang menjadi kewenangan Anda.</p>
-        </div>
-    </div>
-    <div class="stats-grid">
-        <?php foreach ([
-            'proposal' => 'Proposal',
-            'ruangan'  => 'Peminjaman Ruangan',
-            'dana'     => 'Pengajuan Dana',
-            'lpj'      => 'LPJ',
-        ] as $type => $label): ?>
-            <div class="stat-card">
-                <strong class="stat-number"><?= (int) ($taskCounts[$type] ?? 0) ?></strong>
-                <span><?= esc($label) ?></span>
-                <a href="<?= base_url('pemeriksa/tugas?jenis=' . $type) ?>" class="table-action">Buka daftar →</a>
-            </div>
-        <?php endforeach; ?>
-    </div>
-</section>
-<?php endif; ?>
-
 <section class="reviewer-section">
     <div class="reviewer-section-heading">
         <div>

@@ -17,7 +17,7 @@ $currentRoleId = (int) ($roleId ?? session()->get('id_role'));
 $isProdi       = $currentRoleId === 2;
 $isWarek       = $currentRoleId === 4;
 $isRiwayat     = !empty($isRiwayatMode);
-$showRabCard   = !$isProdi && !$isWarek && $rab && (!empty($items) || (float) ($rab['total_anggaran'] ?? 0) > 0);
+$showRabCard   = $currentRoleId !== 3 && $rab && (!empty($items) || (float) ($rab['total_anggaran'] ?? 0) > 0);
 $hasNewerVersion = $isRiwayat
     && !empty($latestProposal)
     && !empty($proposal)
@@ -57,6 +57,7 @@ $hasNewerVersion = $isRiwayat
     <div>
         <h2><?= esc($pengajuan['nama_kegiatan']) ?></h2>
         <p><?= esc($pengajuan['nama_pengaju']) ?> · <?= esc($pengajuan['jenis_organisasi']) ?></p>
+        <p style="font-size: 10px; color: var(--text-muted);">Status kegiatan: <?= esc($pengajuan['tahap_saat_ini'] ?: '-') ?></p>
     </div>
     <span class="status-badge <?= $statusClass ?>"><?= esc($pengajuan['status_pengajuan']) ?></span>
 </div>

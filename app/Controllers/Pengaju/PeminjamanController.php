@@ -49,16 +49,21 @@ class PeminjamanController extends BasePengajuController
         } elseif ($statusFilter === 'ditolak') {
             $builder->whereIn('pr.status_peminjaman', ['Ditolak', 'Dibatalkan']);
         }
-        $rows = $builder
-            ->orderBy('pr.id_peminjaman', 'DESC')
-            ->get()
-            ->getResultArray();
+        $page = max(1, (int) $this->request->getGet('page_peminjaman'));
+        $perPage = in_array((int) $this->request->getGet('per_page_peminjaman'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_peminjaman') : 10;
+        $builder->orderBy('pr.id_peminjaman', 'DESC');
+        $countBuilder = clone $builder;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $countBuilder->countAllResults(), 'si_kema', 0, 'peminjaman');
+        $rows = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return view('pengaju/peminjaman/index', [
             'pengaju'      => $pengaju,
             'peminjaman'   => $rows,
             'statusFilter' => $statusFilter,
             'search'       => $search,
+            'pager'       => $pager,
+            'pagerGroup'  => 'peminjaman',
         ]);
     }
 

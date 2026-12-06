@@ -96,9 +96,17 @@ class PengajuanController extends BasePengajuController
             };
         }));
 
+        $page = max(1, (int) $this->request->getGet('page_pengajuan'));
+        $perPage = in_array((int) $this->request->getGet('per_page_pengajuan'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_pengajuan') : 10;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, count($filtered), 'si_kema', 0, 'pengajuan');
+        $filtered = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+
         return view('pengaju/pengajuan_index', [
             'pengaju'      => $pengaju,
             'pengajuan'    => $filtered,
+            'pager'        => $pager,
+            'pagerGroup'   => 'pengajuan',
             'statusFilter' => $statusFilter,
             'search'       => $search,
         ]);
@@ -877,7 +885,8 @@ class PengajuanController extends BasePengajuController
             $examiner['role_id'],
             'Pengajuan proposal baru "' . $pengajuan['nama_kegiatan'] . '" (' . $pengajuan['kode_pengajuan'] . ') menunggu pemeriksaan ' . $examiner['label'] . '.',
             $id,
-            null
+            null,
+            $examiner['id_organisasi'] ?? null
         );
         $db->transComplete();
 
@@ -1053,7 +1062,7 @@ class PengajuanController extends BasePengajuController
 
         $action = $this->request->getPost('submit_action') === 'ajukan' ? 'ajukan' : 'draft';
 
-        // Validasi info kegiatan & RAB
+        // Validasi informasi proposal. RAB existing tetap dipertahankan dan tidak diedit pada form revisi.
         $rules = [
             'nama_kegiatan'    => 'required|min_length[3]|max_length[200]',
             'tanggal_kegiatan' => 'required|valid_date[Y-m-d]',
@@ -1064,15 +1073,8 @@ class PengajuanController extends BasePengajuController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        [$items, $totalAnggaran, $rabErrors] = $this->parseRabInput($action === 'ajukan');
-        if (!empty($rabErrors)) {
-            return redirect()->back()->withInput()->with('errors', $rabErrors);
-        }
-
         $proposalModel = new ProposalModel();
         $dokModel      = new DokumenPendukungModel();
-        $rabModel      = new RabModel();
-        $rabItemModel  = new RabItemModel();
         $uploadErrors  = [];
 
         $fileProposal = $this->request->getFile('file_proposal');
@@ -1156,24 +1158,6 @@ class PengajuanController extends BasePengajuController
         }
 
         $pengajuanModel->update($id, $updatePengajuan);
-
-        $existingRab = $rabModel->where('id_pengajuan', $id)->first();
-        if ($existingRab) {
-            $idRab = (int) $existingRab['id_rab'];
-            $rabModel->update($idRab, ['total_anggaran' => $totalAnggaran]);
-            $rabItemModel->where('id_rab', $idRab)->delete();
-        } else {
-            $rabModel->insert([
-                'id_pengajuan'      => $id,
-                'total_anggaran'    => $totalAnggaran,
-                'status_kesesuaian' => 'Belum Diperiksa',
-            ]);
-            $idRab = (int) $rabModel->getInsertID();
-        }
-        foreach ($items as $item) {
-            $item['id_rab'] = $idRab;
-            $rabItemModel->insert($item);
-        }
 
         if ($action === 'ajukan') {
             $this->recordRiwayat(

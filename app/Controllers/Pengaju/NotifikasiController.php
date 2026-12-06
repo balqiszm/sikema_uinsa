@@ -19,20 +19,26 @@ class NotifikasiController extends BasePengajuController
         $idPengguna = (int) $pengaju['id_pengguna'];
         $db         = \Config\Database::connect();
 
-        $notifikasi = $db->table('notifikasi n')
+        $page = max(1, (int) $this->request->getGet('page_notifikasi'));
+        $perPage = in_array((int) $this->request->getGet('per_page_notifikasi'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_notifikasi') : 10;
+        $builder = $db->table('notifikasi n')
             ->select('n.*, pk.nama_kegiatan, pk.kode_pengajuan, pr.kode_peminjaman, r.nama_ruangan')
             ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = n.id_pengajuan', 'left')
             ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = n.id_peminjaman', 'left')
             ->join('ruangan r', 'r.id_ruangan = pr.id_ruangan', 'left')
             ->where('n.id_penerima', $idPengguna)
             ->orderBy('n.waktu', 'DESC')
-            ->orderBy('n.id_notifikasi', 'DESC')
-            ->get()
-            ->getResultArray();
+            ->orderBy('n.id_notifikasi', 'DESC');
+        $countBuilder = clone $builder;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $countBuilder->countAllResults(), 'si_kema', 0, 'notifikasi');
+        $notifikasi = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return view('pengaju/notifikasi/index', [
             'pengaju'    => $pengaju,
             'notifikasi' => $notifikasi,
+            'pager' => $pager,
+            'pagerGroup' => 'notifikasi',
         ]);
     }
 

@@ -137,14 +137,24 @@ Pengajuan Proposal Kegiatan — Ruangan
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label for="id_ruangan">Ruangan</label>
-                        <select id="id_ruangan" name="id_ruangan">
-                            <option value="">-- Pilih Ruangan --</option>
-                            <?php foreach ($ruangans as $r): ?>
-                                <option value="<?= (int) $r['id_ruangan'] ?>" <?= (string) old('id_ruangan', $newDefaults['id_ruangan']) === (string) $r['id_ruangan'] ? 'selected' : '' ?>>
-                                    <?= esc($r['nama_ruangan']) ?> — <?= esc($r['gedung_lokasi']) ?> (kap. <?= (int) $r['kapasitas'] ?>)
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php
+                        $roomOptions = array_map(static function (array $room): array {
+                            return [
+                                'value' => (int) $room['id_ruangan'],
+                                'label' => $room['nama_ruangan'] . ' — ' . $room['gedung_lokasi'] . ' (kap. ' . (int) $room['kapasitas'] . ')',
+                                'search' => strtolower($room['nama_ruangan'] . ' ' . $room['gedung_lokasi']),
+                            ];
+                        }, $ruangans);
+                        echo view('pengaju/_searchable_select', [
+                            'name' => 'id_ruangan',
+                            'id' => 'id_ruangan',
+                            'selectedValue' => old('id_ruangan', $newDefaults['id_ruangan']),
+                            'placeholder' => '-- Pilih Ruangan --',
+                            'searchPlaceholder' => 'Cari nama ruangan...',
+                            'emptyText' => 'Ruangan tidak ditemukan.',
+                            'options' => $roomOptions,
+                        ]);
+                        ?>
                     </div>
 
                     <div class="form-group">

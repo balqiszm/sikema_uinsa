@@ -1,107 +1,99 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('title') ?>
-SK, Dana &amp; Pelaksanaan
+SK &amp; Pelaksanaan
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
-
 <div class="page-heading">
-    <h1>SK, Dana &amp; Pelaksanaan</h1>
-    <p>Pantau pengajuan dana RAB, penerbitan SK/Nota Dinas, dan kesiapan tahap pelaksanaan kegiatan.</p>
+    <h1>SK &amp; Pelaksanaan</h1>
+    <p>Pusat pemantauan kegiatan yang telah disetujui.</p>
 </div>
 
-<?php if (session()->has('error')): ?>
-    <div class="alert-danger" style="margin: 0 0 16px;">
-        <?= esc(session('error')) ?>
-    </div>
-<?php endif; ?>
-
-<?php if (session()->has('success')): ?>
-    <div class="alert-success">
-        <?= esc(session('success')) ?>
-    </div>
-<?php endif; ?>
+<?php if (session()->has('error')): ?><div class="alert-danger" style="margin-bottom:16px;"><?= esc(session('error')) ?></div><?php endif; ?>
+<?php if (session()->has('success')): ?><div class="alert-success"><?= esc(session('success')) ?></div><?php endif; ?>
 
 <div class="account-table-card">
-    <div class="table-heading">
-        <div>
-            <h2>Kegiatan Disetujui (<?= count($kegiatanList) ?>)</h2>
-            <span>Pengajuan dana hanya tersedia setelah proposal kegiatan disetujui (BR-08).</span>
-        </div>
-    </div>
-
+    <div class="table-heading"><h2>Kegiatan Disetujui (<?= count($kegiatanList) ?>)</h2></div>
     <div class="table-wrapper">
         <table class="account-table">
-            <thead>
-                <tr>
-                    <th>Kegiatan</th>
-                    <th>Total RAB</th>
-                    <th>Status Dana</th>
-                    <th>SK / Nota Dinas</th>
-                    <th>Tahap</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
+            <thead><tr>
+                <th>Kegiatan</th><th>Organisasi</th><th>Tanggal</th>
+                <th>Status Proposal</th><th>Status Pelaksanaan</th><th>Status SK</th><th>Aksi</th>
+            </tr></thead>
             <tbody>
-                <?php if (empty($kegiatanList)): ?>
-                    <tr>
-                        <td colspan="6" style="text-align: center; color: #7b8798;">
-                            Belum ada proposal kegiatan yang disetujui.
-                        </td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($kegiatanList as $k): ?>
-                        <?php
-                        $pid   = (int) $k['id_pengajuan'];
-                        $dana  = $danaByPengajuan[$pid] ?? null;
-                        $sk    = $skByPengajuan[$pid] ?? null;
-                        $nodin = $nodinByPengajuan[$pid] ?? null;
-                        ?>
-                        <tr>
-                            <td>
-                                <strong><?= esc($k['nama_kegiatan']) ?></strong>
-                                <div style="font-size: 9px; color: var(--text-muted); margin-top: 2px;">
-                                    <?= esc($k['kode_pengajuan']) ?> · <?= esc($k['tanggal_kegiatan']) ?>
-                                </div>
-                            </td>
-                            <td>Rp <?= number_format((float) ($k['total_anggaran'] ?? 0), 0, ',', '.') ?></td>
-                            <td>
-                                <?php if ($dana): ?>
-                                    <span class="status-badge <?= $dana['status_pencairan'] === 'Cair' ? 'disetujui' : 'diproses' ?>">
-                                        <?= esc($dana['status_pemeriksaan']) ?> / <?= esc($dana['status_pencairan']) ?>
-                                    </span>
-                                <?php else: ?>
-                                    <span class="status-badge draft">Belum Diajukan</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if ($sk): ?>
-                                    <span class="status-badge disetujui">SK Terbit</span>
-                                <?php elseif ($nodin): ?>
-                                    <span class="status-badge disetujui">Nodin Terbit</span>
-                                <?php else: ?>
-                                    <span style="font-size: 10px; color: var(--text-muted);">Belum Terbit</span>
-                                <?php endif; ?>
-                            </td>
-                            <td><?= esc($k['tahap_saat_ini'] ?? '-') ?></td>
-                            <td>
-                                <?php if (!$dana): ?>
-                                    <a href="<?= base_url('pengaju/sk-dana/ajukan/' . $pid) ?>" class="table-action" style="text-decoration: none;">
-                                        Ajukan Dana
-                                    </a>
-                                <?php else: ?>
-                                    <a href="<?= base_url('pengaju/sk-dana/status/' . $pid) ?>" class="table-action" style="text-decoration: none;">
-                                        Lihat Status
-                                    </a>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+            <?php if (empty($kegiatanList)): ?>
+                <tr><td colspan="7" style="text-align:center;color:#7b8798;">Belum ada kegiatan yang disetujui.</td></tr>
+            <?php else: foreach ($kegiatanList as $k):
+                $pid = (int) $k['id_pengajuan'];
+                $sk = $skByPengajuan[$pid] ?? null;
+                $nodin = $nodinByPengajuan[$pid] ?? null;
+                $stage = (string) ($k['tahap_saat_ini'] ?: 'Belum Dimulai');
+            ?>
+                <tr>
+                    <td><strong><?= esc($k['nama_kegiatan']) ?></strong><div style="font-size:9px;color:var(--text-muted);"> <?= esc($k['kode_pengajuan']) ?></div></td>
+                    <td><?= esc($k['nama_organisasi'] ?? '-') ?></td>
+                    <td><?= esc($k['tanggal_kegiatan']) ?></td>
+                    <td><span class="status-badge disetujui"><?= esc($k['status_pengajuan']) ?></span></td>
+                    <td><span class="status-badge <?= in_array($stage, ['Pelaksanaan','LPJ'], true) ? 'disetujui' : 'diproses' ?>"><?= esc($stage) ?></span></td>
+                    <td><?= $sk ? '<span class="status-badge disetujui">SK Terbit</span>' : ($nodin ? '<span class="status-badge disetujui">Nodin Terbit</span>' : '<span style="font-size:10px;color:var(--text-muted);">Belum Diterbitkan</span>') ?></td>
+                    <td><button type="button" class="table-action js-toggle-detail" aria-expanded="false" data-target="detail-<?= $pid ?>">Detail</button></td>
+                </tr>
+                <tr id="detail-<?= $pid ?>" hidden><td colspan="7">
+                    <div class="detail-card" style="margin:8px 0;">
+                        <h3><?= esc($k['nama_kegiatan']) ?></h3>
+                        <dl class="detail-kv">
+                            <dt>Organisasi</dt><dd><?= esc($k['nama_organisasi'] ?? '-') ?></dd>
+                            <dt>Tanggal kegiatan</dt><dd><?= esc($k['tanggal_kegiatan']) ?></dd>
+                            <dt>Lokasi</dt><dd><?= esc($k['lokasi_kegiatan'] ?: '-') ?></dd>
+                            <dt>Status proposal</dt><dd><?= esc($k['status_pengajuan']) ?></dd>
+                            <dt>Status pelaksanaan</dt><dd><?= esc($stage) ?></dd>
+                            <dt>Status SK</dt><dd><?= $sk ? 'Diterbitkan: ' . esc($sk['nomor_dokumen']) : 'Belum Diterbitkan' ?></dd>
+                            <dt>Status Nota Dinas</dt><dd><?= $nodin ? 'Tersedia: ' . esc($nodin['nomor_dokumen']) : 'Belum Tersedia' ?></dd>
+                        </dl>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                            <a class="table-action" href="<?= base_url('pengaju/kegiatan/detail/' . $pid) ?>">Riwayat &amp; Dokumen</a>
+                            <?php if ($nodin && !empty($nodin['file_dokumen'])): ?>
+                                <a class="table-action" href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $nodin['id_dokumen_admin']) ?>">Unduh Nota Dinas</a>
+                            <?php endif; ?>
+                            <?php if (!empty($k['tahap_saat_ini']) && in_array($k['tahap_saat_ini'], ['Pelaksanaan','LPJ'], true)): ?>
+                                <a class="table-action" href="<?= base_url('pengaju/lpj/unggah/' . $pid) ?>">Pelaksanaan / LPJ</a>
+                            <?php endif; ?>
+                            <?php if ($sk && !empty($sk['file_dokumen'])): ?><a class="table-action" href="<?= base_url('pengaju/berkas/nodin-sk/' . (int) $sk['id_dokumen_admin']) ?>">Unduh SK</a><?php endif; ?>
+                            <?php if ($k['status_pengajuan'] === 'Disetujui' && !in_array($k['tahap_saat_ini'], ['Pelaksanaan', 'LPJ', 'Selesai'], true)): ?>
+                                <form action="<?= base_url('pengaju/sk-dana/pelaksanaan/' . $pid) ?>" method="post" style="display:inline;" onsubmit="return confirm('Ubah status kegiatan menjadi Sedang Dilaksanakan?');">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="primary-button">Ubah Status Kegiatan</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </td></tr>
+            <?php endforeach; endif; ?>
             </tbody>
         </table>
     </div>
+    <?php if (!empty($pager)): ?><div class="pagination-links"><?= $pager->links('kegiatan', 'si_kema') ?></div><?php endif; ?>
 </div>
-
+<script>
+const selectedPengajuan = <?= (int) ($selectedPengajuan ?? 0) ?>;
+function toggleDetail(button) {
+    const row = document.getElementById(button.dataset.target);
+    if (!row) return;
+    row.hidden = !row.hidden;
+    button.setAttribute('aria-expanded', String(!row.hidden));
+    button.textContent = row.hidden ? 'Detail' : 'Tutup';
+    if (!row.hidden) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+document.addEventListener('click', function (event) {
+    const button = event.target.closest('.js-toggle-detail');
+    if (!button) return;
+    toggleDetail(button);
+});
+document.addEventListener('DOMContentLoaded', function () {
+    if (!selectedPengajuan) return;
+    const button = document.querySelector('.js-toggle-detail[data-target="detail-' + selectedPengajuan + '"]');
+    if (button) toggleDetail(button);
+});
+</script>
 <?= $this->endSection() ?>

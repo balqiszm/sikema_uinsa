@@ -160,6 +160,7 @@ $hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== 
             </table>
         </div>
     </form>
+    <?php if (!empty($pager)): ?><div class="pagination-links"><?= $pager->links('riwayat', 'si_kema') ?></div><?php endif; ?>
 </div>
 
 <?= $this->endSection() ?>

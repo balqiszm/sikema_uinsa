@@ -6,6 +6,7 @@ Data Ruangan
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<?php $page = max(1, (int) ($page ?? 1)); $perPage = in_array((int) ($perPage ?? 10), [10, 25, 50, 100], true) ? (int) $perPage : 10; ?>
 
 <div class="page-heading">
     <h1>Data Ruangan</h1>
@@ -36,7 +37,8 @@ Data Ruangan
         <table class="account-table">
             <thead>
                 <tr>
-                    <th>No.</th>
+                    <th>No</th>
+                    <th>ID Ruangan</th>
                     <th>Nama Ruangan</th>
                     <th>Gedung / Lokasi</th>
                     <th>Kapasitas</th>
@@ -46,8 +48,9 @@ Data Ruangan
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($ruangan as $item): ?>
+                <?php foreach ($ruangan as $index => $item): ?>
                     <tr>
+                        <td><?= (($page - 1) * $perPage) + $index + 1 ?></td>
                         <td><?= esc($item['id_ruangan']) ?></td>
                         <td><?= esc($item['nama_ruangan']) ?></td>
                         <td><?= esc($item['gedung_lokasi']) ?></td>

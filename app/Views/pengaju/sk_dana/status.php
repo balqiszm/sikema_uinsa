@@ -7,7 +7,7 @@ Status SK, Dana &amp; Pelaksanaan
 <?= $this->section('content') ?>
 
 <div class="page-heading">
-    <h1>Status SK, Dana &amp; Pelaksanaan</h1>
+    <h1>Status SK &amp; Pelaksanaan</h1>
     <p><?= esc($pengajuan['kode_pengajuan']) ?> — <?= esc($pengajuan['nama_kegiatan']) ?></p>
 </div>
 
@@ -23,55 +23,7 @@ Status SK, Dana &amp; Pelaksanaan
     </div>
 <?php endif; ?>
 
-<?php if ($dana && $dana['status_pemeriksaan'] === 'Perlu Revisi'): ?>
-    <div class="warning-banner">
-        <div>
-            <strong>Pengajuan Dana Perlu Revisi</strong>
-            <p style="margin-top: 4px;"><?= esc($latestDecision['catatan_revisi'] ?? 'Periksa kembali nominal dan catatan pemeriksa.') ?></p>
-        </div>
-        <a href="<?= base_url('pengaju/sk-dana/revisi/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button">Perbaiki &amp; Ajukan Kembali</a>
-    </div>
-<?php endif; ?>
-
 <div class="detail-grid-2">
-    <div class="detail-card">
-        <h3>Status Pengajuan Dana (RAB)</h3>
-        <?php if ($dana): ?>
-            <dl class="detail-kv">
-                <dt>Nominal Diajukan</dt>
-                <dd>Rp <?= number_format((float) $dana['nominal'], 0, ',', '.') ?></dd>
-
-                <dt>Pemeriksa RAB</dt>
-                <dd><?= esc($pemeriksaRab) ?></dd>
-
-                <dt>Status Pemeriksaan</dt>
-                <dd>
-                    <span class="status-badge <?= $dana['status_pemeriksaan'] === 'Disetujui' ? 'disetujui' : ($dana['status_pemeriksaan'] === 'Perlu Revisi' ? 'revisi' : 'diproses') ?>">
-                        <?= esc($dana['status_pemeriksaan']) ?>
-                    </span>
-                </dd>
-
-                <dt>Status Pencairan</dt>
-                <dd>
-                    <span class="status-badge <?= $dana['status_pencairan'] === 'Cair' ? 'disetujui' : 'diproses' ?>">
-                        <?= esc($dana['status_pencairan']) ?>
-                    </span>
-                </dd>
-                <?php if ($latestDecision): ?>
-                    <dt>Catatan Pemeriksa</dt>
-                    <dd><?= esc($latestDecision['catatan_revisi'] ?: 'Tidak ada catatan.') ?></dd>
-                <?php endif; ?>
-            </dl>
-        <?php else: ?>
-            <p style="font-size: 10px; color: var(--text-muted); margin-bottom: 12px;">
-                Pengajuan dana belum dikirim untuk kegiatan ini.
-            </p>
-            <a href="<?= base_url('pengaju/sk-dana/ajukan/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
-                Ajukan Dana Sekarang
-            </a>
-        <?php endif; ?>
-    </div>
-
     <div class="detail-card">
         <h3>SK Kegiatan &amp; Nota Dinas</h3>
         <dl class="detail-kv">
@@ -110,10 +62,9 @@ Status SK, Dana &amp; Pelaksanaan
         </dl>
 
         <?php
-        $syaratTerpenuhi = ($sk !== null || $nodin !== null) || ($dana && $dana['status_pencairan'] === 'Cair');
         $sudahPelaksanaan = in_array($pengajuan['tahap_saat_ini'] ?? '', ['Pelaksanaan', 'LPJ', 'Selesai'], true);
         ?>
-        <?php if ($pengajuan['status_pengajuan'] === 'Disetujui' && $syaratTerpenuhi && !$sudahPelaksanaan): ?>
+        <?php if ($pengajuan['status_pengajuan'] === 'Disetujui' && !$sudahPelaksanaan): ?>
             <form action="<?= base_url('pengaju/sk-dana/pelaksanaan/' . (int) $pengajuan['id_pengajuan']) ?>" method="post" style="margin-top: 14px;">
                 <?= csrf_field() ?>
                 <button type="submit" class="primary-button">Tandai Masuk Tahap Pelaksanaan →</button>

@@ -166,7 +166,7 @@ if ($isHima) {
                         Lanjut ke LPJ →
                     </a>
                 <?php else: ?>
-                    <a href="<?= base_url('pengaju/sk-dana/status/' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
+                    <a href="<?= base_url('pengaju/sk-dana?pengajuan=' . (int) $pengajuan['id_pengajuan']) ?>" class="primary-button" style="text-decoration: none;">
                         Lihat SK &amp; Pelaksanaan →
                     </a>
                 <?php endif; ?>

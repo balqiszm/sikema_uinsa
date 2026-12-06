@@ -47,6 +47,9 @@ Notifikasi
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+    <?php if (!empty($pager)): ?>
+        <div class="pagination-links"><?= $pager->links('notifikasi', 'si_kema') ?></div>
+    <?php endif; ?>
 </div>
 
 <?= $this->endSection() ?>

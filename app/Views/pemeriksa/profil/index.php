@@ -10,7 +10,7 @@ Profil Pemeriksa
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
         <div>
             <h1>Profil Saya</h1>
-            <p>Informasi akun dan unit program studi pemeriksa yang terdaftar pada SI-KEMA.</p>
+            <p>Informasi akun dan unit organisasi pemeriksa yang terdaftar pada SI-KEMA.</p>
         </div>
         <a href="<?= base_url('pemeriksa/profil/edit') ?>" class="primary-button">Edit Profil</a>
     </div>
@@ -48,7 +48,7 @@ Profil Pemeriksa
             <p style="font-weight: 600; margin-top: 4px;"><?= esc($profil['nama_role'] ?? 'Prodi') ?></p>
         </div>
         <div>
-            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Unit Program Studi</span>
+            <span class="form-label" style="display: block; color: var(--text-muted); font-size: 0.85rem;">Unit Organisasi</span>
             <p style="font-weight: 600; margin-top: 4px;">
                 <?= esc($profil['nama_organisasi'] ?: '-') ?>
                 <?php if (!empty($profil['prodi_fakultas_induk'])): ?>
@@ -57,7 +57,7 @@ Profil Pemeriksa
             </p>
         </div>
     </div>
-    <p class="review-hint" style="margin-top: 20px;">Email, peran, dan unit program studi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
+    <p class="review-hint" style="margin-top: 20px;">Email, peran, dan unit organisasi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
 </div>
 
 <?= $this->endSection() ?>

@@ -236,6 +236,6 @@ $routes->post('pemeriksa/lpj/(:num)/keputusan', 'PemeriksaController::putusanLpj
 
 $routes->get('pemeriksa/berkas/(:segment)/(:num)', 'PemeriksaController::berkas/$1/$2', ['filter' => ['auth', 'role:2,3,4']]);
 
-$routes->get('pemeriksa/profil', 'PemeriksaProfilController::index', ['filter' => ['auth', 'role:2,4']]);
-$routes->get('pemeriksa/profil/edit', 'PemeriksaProfilController::edit', ['filter' => ['auth', 'role:2,4']]);
-$routes->post('pemeriksa/profil', 'PemeriksaProfilController::update', ['filter' => ['auth', 'role:2,4']]);
+$routes->get('pemeriksa/profil', 'PemeriksaProfilController::index', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->get('pemeriksa/profil/edit', 'PemeriksaProfilController::edit', ['filter' => ['auth', 'role:2,3,4']]);
+$routes->post('pemeriksa/profil', 'PemeriksaProfilController::update', ['filter' => ['auth', 'role:2,3,4']]);

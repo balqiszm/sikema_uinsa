@@ -21,6 +21,27 @@ $uri = uri_string();
     <link rel="stylesheet" href="<?= base_url('assets/css/style.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/style.css') ?: '1' ?>">
 </head>
 <body>
+<?php
+$flashMessages = [];
+foreach (['success' => 'Berhasil', 'error' => 'Gagal', 'warning' => 'Peringatan', 'info' => 'Informasi'] as $type => $title) {
+    $message = session()->getFlashdata($type);
+    if ($message) {
+        $flashMessages[] = ['type' => $type, 'title' => $title, 'message' => (string) $message];
+    }
+}
+?>
+<div id="si-toast-container" class="si-toast-container" aria-live="polite" aria-atomic="true"></div>
+<div class="si-dialog-overlay" id="si-confirm-dialog" hidden>
+    <div class="si-dialog" role="dialog" aria-modal="true" aria-labelledby="si-dialog-title">
+        <div class="si-dialog-icon">!</div>
+        <h2 id="si-dialog-title">Konfirmasi tindakan</h2>
+        <p id="si-dialog-message"></p>
+        <div class="si-dialog-actions">
+            <button type="button" class="si-btn si-btn-cancel" data-dialog-cancel>Batal</button>
+            <button type="button" class="si-btn si-btn-danger" data-dialog-confirm>Konfirmasi</button>
+        </div>
+    </div>
+</div>
 
 <div class="app-shell">
 
@@ -60,7 +81,7 @@ $uri = uri_string();
             <a href="<?= base_url('pengaju/sk-dana') ?>"
                 class="nav-link <?= str_starts_with($uri, 'pengaju/sk-dana') ? 'active' : '' ?>">
                 <span class="nav-icon">▷</span>
-                <span>SK, Dana &amp; Pelaksanaan</span>
+                <span>SK &amp; Pelaksanaan</span>
             </a>
 
             <a href="<?= base_url('pengaju/lpj') ?>"
@@ -121,7 +142,7 @@ $isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
                 <?php endif; ?>
             </a>
 
-<?php if (in_array($roleId, [2, 4], true)): ?>
+<?php if (in_array($roleId, [2, 3, 4], true)): ?>
             <a href="<?= base_url('pemeriksa/profil') ?>"
                 class="nav-link <?= str_starts_with($uri, 'pemeriksa/profil') ? 'active' : '' ?>">
                 <span class="nav-icon">◉</span>
@@ -160,27 +181,7 @@ $isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
     <main class="main-area">
 
         <header class="topbar">
-            <?php if ($roleId === 1): ?>
-                <form action="<?= base_url('pengaju/pengajuan') ?>" method="get" class="search-box">
-                    <span class="search-icon">⌕</span>
-                    <input type="search" name="q" value="<?= esc((string) request()->getGet('q')) ?>" placeholder="Cari proposal atau peminjaman..." aria-label="Cari pengajuan">
-                </form>
-            <?php elseif (in_array($roleId, [2, 3, 4], true)): ?>
-                <form action="<?= base_url('pemeriksa/tugas') ?>" method="get" class="search-box">
-                    <span class="search-icon">⌕</span>
-                    <input type="search" name="q" value="<?= esc((string) request()->getGet('q')) ?>" placeholder="Cari tugas pemeriksaan..." aria-label="Cari tugas pemeriksaan">
-                    <?php $jenisTugas = (string) request()->getGet('jenis'); ?>
-                    <?php if (in_array($jenisTugas, ['proposal', 'ruangan', 'dana', 'lpj'], true)): ?>
-                        <input type="hidden" name="jenis" value="<?= esc($jenisTugas) ?>">
-                    <?php endif; ?>
-                </form>
-            <?php else: ?>
-                <div class="search-box">
-                    <span class="search-icon">⌕</span>
-                    <input type="text" placeholder="Cari kegiatan atau pengajuan..." aria-label="Pencarian">
-                </div>
-            <?php endif; ?>
-
+            <div class="topbar-spacer" aria-hidden="true"></div>
             <div class="topbar-right">
                 <?php if (in_array($roleId, [1, 2, 3, 4], true)): ?>
                     <a href="<?= base_url($roleId === 1 ? 'pengaju/notifikasi' : 'pemeriksa/notifikasi') ?>" class="notification-button" aria-label="Notifikasi" style="text-decoration: none;">
@@ -196,23 +197,35 @@ $isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
                     </button>
                 <?php endif; ?>
 
-                <div class="profile">
-                    <div class="profile-avatar">
-                        <?= strtoupper(substr(session()->get('nama') ?? 'U', 0, 2)) ?>
-                    </div>
-
-                    <div class="profile-text">
-                        <strong>
-                            <?= esc(session()->get('nama') ?? 'Pengguna') ?>
-                        </strong>
-
-                        <small>
-                            <?= esc(session()->get('nama_role') ?? '-') ?>
-                        </small>
+                <div class="profile-menu">
+                    <button type="button" class="profile profile-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="profile-dropdown">
+                        <div class="profile-avatar">
+                            <?= strtoupper(substr(session()->get('nama') ?? 'U', 0, 2)) ?>
+                        </div>
+                        <div class="profile-text">
+                            <strong><?= esc(session()->get('nama') ?? 'Pengguna') ?></strong>
+                            <small><?= esc(session()->get('nama_role') ?? '-') ?></small>
+                        </div>
+                    </button>
+                    <div class="profile-dropdown" id="profile-dropdown" hidden>
+                        <a href="<?= base_url(in_array($roleId, [2, 3, 4], true) ? 'pemeriksa/profil' : ($roleId === 1 ? 'pengaju/profil' : 'admin/akun')) ?>">◉ <span>Profil</span></a>
+                        <a href="<?= base_url('logout') ?>" data-confirm-logout>⇥ <span>Logout</span></a>
                     </div>
                 </div>
             </div>
         </header>
+        <script>
+        (() => {
+            const trigger = document.querySelector('.profile-trigger');
+            const menu = document.getElementById('profile-dropdown');
+            if (!trigger || !menu) return;
+            const close = () => { menu.hidden = true; trigger.setAttribute('aria-expanded', 'false'); };
+            trigger.addEventListener('click', (event) => { event.stopPropagation(); menu.hidden = !menu.hidden; trigger.setAttribute('aria-expanded', String(!menu.hidden)); });
+            menu.addEventListener('click', () => close());
+            document.addEventListener('click', (event) => { if (!event.target.closest('.profile-menu')) close(); });
+            document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { close(); trigger.focus(); } });
+        })();
+        </script>
 
         <section class="page-content">
             <?= $this->renderSection('content') ?>
@@ -234,13 +247,41 @@ $isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
 </div>
 
 <script>
-document.querySelectorAll('[data-confirm-logout]').forEach((link) => {
-    link.addEventListener('click', (event) => {
-        if (!window.confirm('Apakah Anda yakin ingin keluar dari SI-KEMA?')) {
-            event.preventDefault();
-        }
+(() => {
+    const container = document.getElementById('si-toast-container');
+    const flashMessages = <?= json_encode($flashMessages, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    const icons = {success: '✓', error: '!', warning: '⚠', info: 'i'};
+    const showToast = ({type = 'info', title = 'Informasi', message = ''}) => {
+        const toast = document.createElement('div');
+        toast.className = `si-toast si-toast-${type}`;
+        toast.innerHTML = `<span class="si-toast-icon">${icons[type] || icons.info}</span><div><strong></strong><p></p></div><button type="button" aria-label="Tutup notifikasi">×</button>`;
+        toast.querySelector('strong').textContent = title;
+        toast.querySelector('p').textContent = message;
+        toast.querySelector('button').addEventListener('click', () => toast.remove());
+        container.appendChild(toast);
+        if (type !== 'error' && type !== 'warning') setTimeout(() => toast.remove(), 4500);
+    };
+    flashMessages.forEach(showToast);
+    window.siToast = showToast;
+
+    const overlay = document.getElementById('si-confirm-dialog');
+    const message = document.getElementById('si-dialog-message');
+    let pending = null;
+    const closeDialog = () => { overlay.hidden = true; pending = null; };
+    const openDialog = (text, callback) => { message.textContent = text; pending = callback; overlay.hidden = false; overlay.querySelector('[data-dialog-confirm]').focus(); };
+    overlay.querySelector('[data-dialog-cancel]').addEventListener('click', closeDialog);
+    overlay.querySelector('[data-dialog-confirm]').addEventListener('click', () => { const callback = pending; closeDialog(); if (callback) callback(); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !overlay.hidden) closeDialog(); });
+    document.querySelectorAll('[data-confirm-logout]').forEach((link) => link.addEventListener('click', (event) => {
+        event.preventDefault(); openDialog('Apakah Anda yakin ingin keluar dari SI-KEMA?', () => { window.location.href = link.href; });
+    }));
+    document.querySelectorAll('form[onsubmit*="confirm"], [onclick*="confirm("]').forEach((element) => {
+        const text = (element.getAttribute('onsubmit') || element.getAttribute('onclick') || '').match(/confirm\(['"]([^'"]+)/)?.[1];
+        if (!text) return;
+        element.removeAttribute(element.hasAttribute('onsubmit') ? 'onsubmit' : 'onclick');
+        element.addEventListener('submit', (event) => { event.preventDefault(); openDialog(text, () => element.submit()); });
     });
-});
+})();
 </script>
 
 </body>

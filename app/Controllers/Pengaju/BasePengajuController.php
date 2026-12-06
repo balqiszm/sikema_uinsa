@@ -163,7 +163,7 @@ abstract class BasePengajuController extends BaseController
     {
         $jenis = $pengaju['jenis_organisasi'] ?? '';
         if ($jenis === 'HIMA') {
-            return ['role_id' => 2, 'tahap' => 'Prodi', 'label' => 'Prodi'];
+            return ['role_id' => 2, 'tahap' => 'Prodi', 'label' => 'Prodi', 'id_organisasi' => $this->resolveHimaProdiId($pengaju)];
         }
         if ($jenis === 'UKM Fakultas' || $jenis === 'DEMA Fakultas') {
             return ['role_id' => 3, 'tahap' => 'Fakultas/Akademik', 'label' => 'Fakultas/Akademik'];
@@ -190,12 +190,25 @@ abstract class BasePengajuController extends BaseController
     /**
      * Kirim notifikasi dalam aplikasi ke semua akun aktif dengan role tertentu.
      */
-    protected function notifyRole(int $roleId, string $pesan, ?int $idPengajuan = null, ?int $idPeminjaman = null): void
+    protected function resolveHimaProdiId(?array $pengaju): ?int
+    {
+        if (($pengaju['jenis_organisasi'] ?? '') !== 'HIMA') return null;
+        $db = \Config\Database::connect();
+        $row = $db->table('organisasi prodi')
+            ->select('prodi.id_organisasi')
+            ->where('prodi.jenis_organisasi', 'Unit Pemeriksa')
+            ->where('prodi.nama_organisasi', str_replace(' - FST', '', (string) ($pengaju['prodi_fakultas_induk'] ?? '')))
+            ->get()->getRowArray();
+        return $row ? (int) $row['id_organisasi'] : null;
+    }
+
+    protected function notifyRole(int $roleId, string $pesan, ?int $idPengajuan = null, ?int $idPeminjaman = null, ?int $idOrganisasi = null): void
     {
         $db         = \Config\Database::connect();
         $recipients = $db->table('pengguna')
             ->select('id_pengguna')
             ->where('id_role', $roleId)
+            ->when($idOrganisasi !== null, static fn ($q) => $q->where('id_organisasi', $idOrganisasi))
             ->where('status_akun', 'Aktif')
             ->get()
             ->getResultArray();

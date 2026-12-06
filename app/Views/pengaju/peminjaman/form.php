@@ -30,14 +30,24 @@ Ajukan Peminjaman Ruangan
 
             <div class="form-group">
                 <label class="form-label" for="id_ruangan">Pilih Ruangan <span class="required">*</span></label>
-                <select id="id_ruangan" name="id_ruangan" class="form-input" required>
-                    <option value="">-- Pilih Ruangan --</option>
-                    <?php foreach ($ruangans as $r): ?>
-                        <option value="<?= (int) $r['id_ruangan'] ?>" <?= (string) old('id_ruangan') === (string) $r['id_ruangan'] ? 'selected' : '' ?>>
-                            <?= esc($r['nama_ruangan']) ?> (<?= esc($r['gedung_lokasi']) ?> · Kapasitas <?= (int) $r['kapasitas'] ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <?php
+                $roomOptions = array_map(static function (array $room): array {
+                    return [
+                        'value' => (int) $room['id_ruangan'],
+                        'label' => $room['nama_ruangan'] . ' (' . $room['gedung_lokasi'] . ' · Kapasitas ' . (int) $room['kapasitas'] . ')',
+                        'search' => strtolower($room['nama_ruangan'] . ' ' . $room['gedung_lokasi']),
+                    ];
+                }, $ruangans);
+                echo view('pengaju/_searchable_select', [
+                    'name' => 'id_ruangan',
+                    'id' => 'id_ruangan',
+                    'selectedValue' => old('id_ruangan'),
+                    'placeholder' => '-- Pilih Ruangan --',
+                    'searchPlaceholder' => 'Cari nama ruangan...',
+                    'emptyText' => 'Ruangan tidak ditemukan.',
+                    'options' => $roomOptions,
+                ]);
+                ?>
             </div>
 
             <div class="form-row">

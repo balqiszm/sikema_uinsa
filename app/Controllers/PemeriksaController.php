@@ -128,6 +128,12 @@ class PemeriksaController extends BaseController
             return $dir === 'asc' ? $cmp : -$cmp;
         });
 
+        $page = max(1, (int) $this->request->getGet('page_tugas'));
+        $perPage = in_array((int) $this->request->getGet('per_page_tugas'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_tugas') : 10;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, count($tasks), 'si_kema', 0, 'tugas');
+        $tasks = array_slice($tasks, ($page - 1) * $perPage, $perPage);
+
         $inboxContext = $this->inboxContextQuery($term, $type, $statusFilter, $orgFilter, $sort, $dir);
         foreach ($tasks as &$task) {
             $task['url'] .= $inboxContext;
@@ -146,6 +152,8 @@ class PemeriksaController extends BaseController
             'availableStatuses' => $availableStatuses,
             'availableOrgs'     => $availableOrgs,
             'roleId'            => $roleId,
+            'pager'             => $pager,
+            'pagerGroup'        => 'tugas',
         ]);
     }
 
@@ -246,7 +254,12 @@ class PemeriksaController extends BaseController
             $builder->orderBy('k.waktu_keputusan', $orderDir)->orderBy('k.id_keputusan', $orderDir);
         }
 
-        $history = $builder->limit(200)->get()->getResultArray();
+        $page = max(1, (int) $this->request->getGet('page_riwayat'));
+        $perPage = in_array((int) $this->request->getGet('per_page_riwayat'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_riwayat') : 10;
+        $countBuilder = clone $builder;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $countBuilder->countAllResults(), 'si_kema', 0, 'riwayat');
+        $history = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         foreach ($history as &$item) {
             $item['reference'] = $item['kode_peminjaman'] ?: $item['kode_pengajuan'];
@@ -278,20 +291,25 @@ class PemeriksaController extends BaseController
             'dir'             => $dir,
             'allowedObjects'  => $allowedObjects,
             'availableOrgs'   => $availableOrgs,
+            'pager'          => $pager,
+            'pagerGroup'     => 'riwayat',
         ]);
     }
 
     public function notifikasi()
     {
-        $notifications = \Config\Database::connect()
-            ->table('notifikasi')
+        $db = \Config\Database::connect();
+        $builder = $db->table('notifikasi')
             ->where('id_penerima', (int) session()->get('id_pengguna'))
-            ->orderBy('waktu', 'DESC')
-            ->limit(100)
-            ->get()
-            ->getResultArray();
+            ->orderBy('waktu', 'DESC');
+        $page = max(1, (int) $this->request->getGet('page_notifikasi'));
+        $perPage = in_array((int) $this->request->getGet('per_page_notifikasi'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_notifikasi') : 10;
+        $countBuilder = clone $builder;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $countBuilder->countAllResults(), 'si_kema', 0, 'notifikasi');
+        $notifications = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
-        return view('pemeriksa/notifikasi', ['notifications' => $notifications]);
+        return view('pemeriksa/notifikasi', ['notifications' => $notifications, 'pager' => $pager, 'pagerGroup' => 'notifikasi']);
     }
 
     public function bukaNotifikasi(int $id)
@@ -337,7 +355,8 @@ class PemeriksaController extends BaseController
         $pengajuan = $this->getProposal($id);
         $roleId    = (int) session()->get('id_role');
 
-        if (!$pengajuan || !PemeriksaWorkflow::canViewProposal($roleId, $pengajuan['jenis_organisasi'])) {
+        if (!$pengajuan || !PemeriksaWorkflow::canViewProposal($roleId, $pengajuan['jenis_organisasi'])
+            || !$this->prodiOwnsProposal($pengajuan)) {
             return redirect()->to(base_url('pemeriksa/tugas'))
                 ->with('error', 'Proposal tidak ditemukan atau berada di luar kewenangan Anda.');
         }
@@ -854,11 +873,15 @@ class PemeriksaController extends BaseController
     {
         $roleId = (int) session()->get('id_role');
         $dana = $this->getFund($id);
-        if (!$dana || PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) !== $roleId
+        $proposal = $dana
+            ? \Config\Database::connect()->table('pengajuan_kegiatan')->where('id_pengajuan', (int) $dana['id_pengajuan'])->get()->getRowArray()
+            : null;
+        if (!$dana || !$proposal || $proposal['status_pengajuan'] !== 'Disetujui'
+            || PemeriksaWorkflow::fundReviewerRole($dana['jenis_organisasi']) !== $roleId
             || $dana['status_pemeriksaan'] !== 'Disetujui'
         ) {
             return redirect()->to(base_url('pemeriksa/tugas'))
-                ->with('error', 'SK dana hanya dapat diterbitkan oleh pemeriksa dana yang berwenang setelah pengajuan dana disetujui.');
+                ->with('error', 'SK dana hanya dapat diterbitkan setelah proposal dan RAB disetujui.');
         }
 
         $existing = \Config\Database::connect()->table('nodin_sk')
@@ -1159,22 +1182,31 @@ class PemeriksaController extends BaseController
         if ($type === '' || $type === 'proposal') {
             $types = $this->proposalTypesForRole($roleId);
             $stage = $roleId === 3
-                ? ['Fakultas/Akademik', 'Fakultas', 'Pemeriksa 2']
+                ? ['Fakultas/Akademik', 'Fakultas', 'Pemeriksa 2', 'Pelaksanaan']
                 : [PemeriksaWorkflow::stageForRole($roleId) ?? ''];
+            $proposalStatuses = $roleId === 3
+                ? ['Diajukan', 'Diproses', 'Disetujui']
+                : ['Diajukan', 'Diproses'];
 
             if ($types !== []) {
-                $rows = $db->table('pengajuan_kegiatan pk')
-                    ->select('pk.*, o.nama_organisasi, o.jenis_organisasi, u.nama AS nama_pengaju, rab.total_anggaran')
+                $query = $db->table('pengajuan_kegiatan pk')
+                    ->select('pk.*, o.nama_organisasi, o.jenis_organisasi, o.prodi_fakultas_induk, u.nama AS nama_pengaju, rab.total_anggaran')
                     ->join('organisasi o', 'o.id_organisasi = pk.id_organisasi', 'inner')
                     ->join('pengguna u', 'u.id_pengguna = pk.id_pengaju', 'inner')
                     ->join('rab', 'rab.id_pengajuan = pk.id_pengajuan', 'left')
-                    ->whereIn('pk.status_pengajuan', ['Diajukan', 'Diproses'])
+                    ->whereIn('pk.status_pengajuan', $proposalStatuses)
                     ->whereIn('pk.tahap_saat_ini', $stage)
                     ->whereIn('o.jenis_organisasi', $types)
                     ->orderBy('pk.waktu_submit', 'DESC')
-                    ->orderBy('pk.id_pengajuan', 'DESC')
-                    ->get()
-                    ->getResultArray();
+                    ->orderBy('pk.id_pengajuan', 'DESC');
+
+                if ($roleId === 2) {
+                    $query->join('pengguna pp', 'pp.id_pengguna = ' . (int) session()->get('id_pengguna'), 'inner', false)
+                        ->join('organisasi op', 'op.id_organisasi = pp.id_organisasi', 'inner')
+                        ->where("REPLACE(o.prodi_fakultas_induk, ' - FST', '') = op.nama_organisasi", null, false);
+                }
+
+                $rows = $query->get()->getResultArray();
 
                 foreach ($rows as $row) {
                     $tasks[] = [
@@ -1235,6 +1267,7 @@ class PemeriksaController extends BaseController
                 ->join('organisasi o', 'o.id_organisasi = pk.id_organisasi', 'inner')
                 ->join('pengguna u', 'u.id_pengguna = pk.id_pengaju', 'inner')
                 ->whereIn('d.status_pemeriksaan', ['Diajukan', 'Diproses'])
+                ->where('pk.status_pengajuan', 'Disetujui')
                 ->whereIn('o.jenis_organisasi', $fundTypes)
                 ->orderBy('d.id_dana', 'DESC')
                 ->get()
@@ -1916,6 +1949,21 @@ class PemeriksaController extends BaseController
             'file_name' => basename($fullPath),
             'size_kb'   => round($fileSize / 1024, 1),
         ];
+    }
+
+    private function prodiOwnsProposal(array $proposal): bool
+    {
+        if ((int) session()->get('id_role') !== 2) {
+            return true;
+        }
+        $db = \Config\Database::connect();
+        $row = $db->table('pengguna pp')
+            ->select('op.nama_organisasi AS prodi_pemeriksa, o.prodi_fakultas_induk')
+            ->join('organisasi op', 'op.id_organisasi = pp.id_organisasi', 'inner')
+            ->join('organisasi o', 'o.id_organisasi = ' . (int) $proposal['id_organisasi'], 'inner', false)
+            ->where('pp.id_pengguna', (int) session()->get('id_pengguna'))
+            ->get()->getRowArray();
+        return $row && str_replace(' - FST', '', (string) $row['prodi_fakultas_induk']) === (string) $row['prodi_pemeriksa'];
     }
 
     private function isAssignedProposal(array $proposal): bool

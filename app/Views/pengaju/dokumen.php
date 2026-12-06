@@ -173,15 +173,28 @@ Pengajuan Proposal Kegiatan — Dokumen
         var info = document.createElement('div');
         info.className = 'js-upload-selected';
         zone.appendChild(info);
+        var cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'table-action';
+        cancel.style.cssText = 'display:none; margin-top:6px; color:#dc2626;';
+        cancel.textContent = 'Batalkan';
+        zone.appendChild(cancel);
 
         function updateLabel() {
             if (!input.files || input.files.length === 0) {
                 info.textContent = '';
+                cancel.style.display = 'none';
                 return;
             }
             var names = Array.prototype.map.call(input.files, function (f) { return f.name; });
             info.textContent = 'Dipilih (' + names.length + '): ' + names.join(', ');
+            cancel.style.display = 'inline-block';
         }
+        cancel.addEventListener('click', function (e) {
+            e.stopPropagation();
+            input.value = '';
+            updateLabel();
+        });
 
         zone.addEventListener('click', function (e) {
             if (e.target !== input) input.click();

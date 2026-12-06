@@ -109,9 +109,17 @@ class LpjController extends BasePengajuController
             return $statusFilter === 'semua' || $it['filter_key'] === $statusFilter;
         }));
 
+        $page = max(1, (int) $this->request->getGet('page_lpj'));
+        $perPage = in_array((int) $this->request->getGet('per_page_lpj'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_lpj') : 10;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, count($filtered), 'si_kema', 0, 'lpj');
+        $filtered = array_slice($filtered, ($page - 1) * $perPage, $perPage);
+
         return view('pengaju/lpj/index', [
             'pengaju'      => $pengaju,
             'items'        => $filtered,
+            'pager'        => $pager,
+            'pagerGroup'   => 'lpj',
             'statusFilter' => $statusFilter,
             'search'       => $search,
         ]);
@@ -417,7 +425,7 @@ class LpjController extends BasePengajuController
         }
 
         if ($isDraft) {
-            return redirect()->to(base_url('pengaju/lpj/unggah/' . $idPengajuan))
+            return redirect()->to(base_url('pengaju/lpj'))
                 ->with('success', 'Draft LPJ berhasil disimpan.');
         }
 

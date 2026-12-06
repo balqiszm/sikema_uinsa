@@ -166,6 +166,7 @@ LPJ Kegiatan
             </tbody>
         </table>
     </div>
+    <?php if (!empty($pager)): ?><div class="pagination-links"><?= $pager->links('lpj', 'si_kema') ?></div><?php endif; ?>
 </div>
 
 <?= $this->endSection() ?>

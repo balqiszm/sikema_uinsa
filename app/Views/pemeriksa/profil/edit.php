@@ -41,7 +41,7 @@ Edit Profil
         <div class="form-group">
             <label for="username_email" class="form-label">Email</label>
             <input id="username_email" type="email" class="form-input" value="<?= esc($profil['username_email']) ?>" readonly>
-            <p class="review-hint">Email, peran, dan unit program studi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
+            <p class="review-hint">Email, peran, dan unit organisasi dikelola administrator dan tidak dapat diubah dari halaman profil.</p>
         </div>
 
         <div class="form-group">

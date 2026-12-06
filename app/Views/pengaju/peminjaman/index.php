@@ -151,6 +151,7 @@ Peminjaman Ruangan
             </tbody>
         </table>
     </div>
+    <?php if (!empty($pager)): ?><div class="pagination-links"><?= $pager->links('peminjaman', 'si_kema') ?></div><?php endif; ?>
 </div>
 
 <?= $this->endSection() ?>

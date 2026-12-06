@@ -15,10 +15,11 @@ $statusClass = match ($lpj['status_verifikasi']) {
 };
 $currentRoleId   = (int) ($roleId ?? session()->get('id_role'));
 $isProdi         = $currentRoleId === 2;
+$isWarek         = $currentRoleId === 4;
 $isRiwayat       = !empty($isRiwayatMode);
 $fileInfo        = $lpjFileInfo ?? ['status' => !empty($lpj['file_lpj']) ? 'valid' : 'not_uploaded'];
 $hasValidLpjFile = ($fileInfo['status'] ?? '') === 'valid';
-$showRealisasi   = !$isProdi && !$isWarek && !empty($realisasiItems);
+$showRealisasi   = $currentRoleId !== 3 && !$isProdi && !$isWarek && !empty($realisasiItems);
 $totalRab        = (float) ($rab['total_anggaran'] ?? 0);
 $nominalCair     = (float) ($dana['nominal'] ?? 0);
 $totalReal       = (float) ($lpj['total_realisasi'] ?? 0);

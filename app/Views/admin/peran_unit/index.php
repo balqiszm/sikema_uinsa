@@ -6,6 +6,7 @@ Peran & Unit
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<?php $page = max(1, (int) ($page ?? 1)); $perPage = in_array((int) ($perPage ?? 10), [10, 25, 50, 100], true) ? (int) $perPage : 10; ?>
 
 <div class="page-heading">
     <h1>Peran & Unit Organisasi</h1>
@@ -95,7 +96,8 @@ Peran & Unit
             <table class="account-table">
                 <thead>
                     <tr>
-                        <th>No.</th>
+                        <th>No</th>
+                        <th>ID Organisasi</th>
                         <th>Nama Unit</th>
                         <th>Jenis Organisasi</th>
                         <th>Organisasi Induk</th>
@@ -105,8 +107,9 @@ Peran & Unit
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($organisasi as $item): ?>
+                    <?php foreach ($organisasi as $index => $item): ?>
                         <tr>
+                            <td><?= (($page - 1) * $perPage) + $index + 1 ?></td>
                             <td><?= esc($item['id_organisasi']) ?></td>
                             <td><?= esc($item['nama_organisasi']) ?></td>
                             <td><?= esc($item['jenis_organisasi']) ?></td>
@@ -138,6 +141,9 @@ Peran & Unit
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <?php if (!empty($pager)): ?>
+                <div class="pagination-links"><?= $pager->links('organisasi', 'si_kema') ?></div>
+            <?php endif; ?>
         </div>
     </section>
 

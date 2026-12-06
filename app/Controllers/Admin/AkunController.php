@@ -29,9 +29,11 @@ class AkunController extends BaseController
         $builder->orderBy('p.id_pengguna', 'ASC');
         $pager = service('pager');
         $page = max(1, (int) $this->request->getGet('page_akun'));
+        $perPage = in_array((int) $this->request->getGet('per_page'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page') : 10;
         $total = clone $builder;
-        $pager->makeLinks($page, 15, $total->countAllResults(), 'default_full');
-        $pengguna = $builder->limit(15, ($page - 1) * 15)->get()->getResultArray();
+        $totalCount = $total->countAllResults();
+        $pager->makeLinks($page, $perPage, $totalCount, 'si_kema', 0, 'akun');
+        $pengguna = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
         return view('admin/akun/index', [
             'pengguna' => $pengguna,
             'pager' => $pager,

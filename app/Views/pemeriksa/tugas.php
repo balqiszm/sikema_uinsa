@@ -153,6 +153,7 @@ $hasActiveFilter = ($term !== '' || $type !== '' || $statusFilter !== '' || $org
             </table>
         </div>
     </form>
+    <?php if (!empty($pager)): ?><div class="pagination-links"><?= $pager->links('tugas', 'si_kema') ?></div><?php endif; ?>
 </div>
 
 <?= $this->endSection() ?>

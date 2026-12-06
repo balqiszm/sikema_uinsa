@@ -8,10 +8,11 @@ use App\Models\PengajuanKegiatanModel;
 class SkDanaController extends BasePengajuController
 {
     /**
-     * Daftar SK, Dana & Pelaksanaan milik organisasi pengaju.
+     * Daftar SK, RAB & Pelaksanaan milik organisasi pengaju.
      */
     public function index()
     {
+        $selectedPengajuan = (int) $this->request->getGet('pengajuan');
         $pengaju = $this->getCurrentPengaju();
         if (!$pengaju || empty($pengaju['id_organisasi'])) {
             return redirect()->to(base_url('dashboard'))
@@ -19,33 +20,25 @@ class SkDanaController extends BasePengajuController
         }
 
         $db = \Config\Database::connect();
-        $kegiatanList = $db->table('pengajuan_kegiatan pk')
-            ->select('pk.*, rab.id_rab, rab.total_anggaran, rab.status_kesesuaian')
+        $kegiatanBuilder = $db->table('pengajuan_kegiatan pk')
+            ->select('pk.*, o.nama_organisasi, rab.id_rab')
+            ->join('organisasi o', 'o.id_organisasi = pk.id_organisasi', 'left')
             ->join('rab', 'rab.id_pengajuan = pk.id_pengajuan', 'left')
             ->where('pk.id_organisasi', $pengaju['id_organisasi'])
             ->whereIn('pk.status_pengajuan', ['Disetujui', 'Selesai'])
-            ->orderBy('pk.id_pengajuan', 'DESC')
-            ->get()
-            ->getResultArray();
+            ->orderBy('pk.id_pengajuan', 'DESC');
+        $page = max(1, (int) $this->request->getGet('page_kegiatan'));
+        $perPage = in_array((int) $this->request->getGet('per_page_kegiatan'), [10, 25, 50, 100], true) ? (int) $this->request->getGet('per_page_kegiatan') : 10;
+        $countBuilder = clone $kegiatanBuilder;
+        $pager = service('pager');
+        $pager->makeLinks($page, $perPage, $countBuilder->countAllResults(), 'si_kema', 0, 'kegiatan');
+        $kegiatanList = $kegiatanBuilder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
-        $danaByPengajuan  = [];
         $nodinByPengajuan = [];
         $skByPengajuan    = [];
 
         if (!empty($kegiatanList)) {
             $ids = array_column($kegiatanList, 'id_pengajuan');
-
-            $danaRows = $db->table('pengajuan_dana')
-                ->whereIn('id_pengajuan', $ids)
-                ->orderBy('id_dana', 'DESC')
-                ->get()
-                ->getResultArray();
-            foreach ($danaRows as $d) {
-                $pid = (int) $d['id_pengajuan'];
-                if (!isset($danaByPengajuan[$pid])) {
-                    $danaByPengajuan[$pid] = $d;
-                }
-            }
 
             $docRows = $db->table('nodin_sk ns')
                 ->select('ns.*, COALESCE(ns.id_pengajuan, pr.id_pengajuan) AS linked_pengajuan')
@@ -70,9 +63,11 @@ class SkDanaController extends BasePengajuController
         return view('pengaju/sk_dana/index', [
             'pengaju'          => $pengaju,
             'kegiatanList'     => $kegiatanList,
-            'danaByPengajuan'  => $danaByPengajuan,
             'nodinByPengajuan' => $nodinByPengajuan,
             'skByPengajuan'    => $skByPengajuan,
+            'selectedPengajuan' => $selectedPengajuan,
+            'pager' => $pager,
+            'pagerGroup' => 'kegiatan',
         ]);
     }
 
@@ -81,6 +76,8 @@ class SkDanaController extends BasePengajuController
      */
     public function ajukanDana(int $idPengajuan)
     {
+        return redirect()->to(base_url('pengaju/sk-dana/status/' . $idPengajuan))
+            ->with('error', 'Pendanaan sudah termasuk dalam proposal dan RAB.');
         $pengaju = $this->getCurrentPengaju();
         if (!$pengaju || empty($pengaju['id_organisasi'])) {
             return redirect()->to(base_url('dashboard'));
@@ -382,22 +379,13 @@ class SkDanaController extends BasePengajuController
             return redirect()->back()->with('error', 'Kegiatan belum memenuhi syarat pelaksanaan.');
         }
 
-        $dana  = $db->table('pengajuan_dana')->where('id_pengajuan', $idPengajuan)->orderBy('id_dana', 'DESC')->get()->getRowArray();
-        $hasProjectDocument = $db->table('nodin_sk ns')
-            ->join('peminjaman_ruangan pr', 'pr.id_peminjaman = ns.id_peminjaman', 'left')
-            ->whereIn('ns.jenis_dokumen', ['Nota Dinas', 'SK'])
-            ->groupStart()
-                ->where('ns.id_pengajuan', $idPengajuan)
-                ->orWhere('pr.id_pengajuan', $idPengajuan)
-            ->groupEnd()
-            ->countAllResults() > 0;
-
-        // BR-10: Nota Dinas/SK terbit atau pencairan dana dicatat
-        $syaratTerpenuhi = $hasProjectDocument || ($dana && $dana['status_pencairan'] === 'Cair');
-        if (!$syaratTerpenuhi) {
-            return redirect()->back()->with('error', 'Tahap Pelaksanaan belum dapat ditandai sebelum Nota Dinas/SK terbit atau dana dicairkan (BR-10).');
+        if (in_array($pengajuan['tahap_saat_ini'], ['Pelaksanaan', 'LPJ', 'Selesai'], true)) {
+            return redirect()->to(base_url('pengaju/sk-dana?pengajuan=' . $idPengajuan))
+                ->with('success', 'Kegiatan sudah berada pada tahap ' . $pengajuan['tahap_saat_ini'] . '.');
         }
 
+        // Proposal yang sudah disetujui boleh masuk pelaksanaan walau SK belum terbit.
+        // SK tetap dipantau terpisah dan dapat diterbitkan Fakultas setelah kegiatan berjalan.
         (new PengajuanKegiatanModel())->update($idPengajuan, [
             'tahap_saat_ini' => 'Pelaksanaan',
         ]);

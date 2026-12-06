@@ -34,10 +34,6 @@ Revisi &amp; Ajukan Kembali
     </div>
 <?php endif; ?>
 
-<?php
-$rows = !empty($rabItems) ? $rabItems : [['uraian_item' => '', 'jumlah' => 1, 'harga_satuan' => 0]];
-?>
-
 <div class="proposal-card">
     <form action="<?= base_url('pengaju/kegiatan/revisi/' . (int) $pengajuan['id_pengajuan']) ?>" method="post" enctype="multipart/form-data" class="proposal-form">
         <?= csrf_field() ?>
@@ -71,9 +67,10 @@ $rows = !empty($rabItems) ? $rabItems : [['uraian_item' => '', 'jumlah' => 1, 'h
             <!-- Upload Dokumen Pendukung -->
             <div class="form-group">
                 <label for="dokumen_pendukung">Dokumen Pendukung Tambahan (PDF)</label>
-                <div class="upload-zone">
+                <div class="upload-zone js-revision-upload-zone">
                     <p style="font-size: 10px; color: var(--text-muted);">Bisa unggah lebih dari satu file PDF</p>
                     <input type="file" id="dokumen_pendukung" name="dokumen_pendukung[]" accept="application/pdf,.pdf" multiple>
+                    <button type="button" class="table-action js-cancel-upload" style="display:none;color:#dc2626;margin-top:6px;">Batalkan</button>
                 </div>
                 <?php if (!empty($pendukung)): ?>
                     <div class="file-list">
@@ -117,42 +114,6 @@ $rows = !empty($rabItems) ? $rabItems : [['uraian_item' => '', 'jumlah' => 1, 'h
             <textarea id="deskripsi_konsep" name="deskripsi_konsep" required><?= esc(old('deskripsi_konsep', $pengajuan['deskripsi_konsep'])) ?></textarea>
         </div>
 
-        <div class="rab-section">
-            <div class="rab-header">
-                <h3>Rincian RAB</h3>
-                <button type="button" class="table-action" id="btn-tambah-rab">+ Tambah Item</button>
-            </div>
-            <div class="table-wrapper">
-                <table class="rab-table">
-                    <thead>
-                        <tr>
-                            <th>Uraian Item</th>
-                            <th style="width: 110px;">Jumlah</th>
-                            <th style="width: 170px;">Harga Satuan (Rp)</th>
-                            <th style="width: 150px;">Subtotal</th>
-                            <th style="width: 80px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rab-tbody">
-                        <?php foreach ($rows as $row): ?>
-                            <?php $sub = (int) $row['jumlah'] * (float) $row['harga_satuan']; ?>
-                            <tr class="rab-row">
-                                <td><input type="text" name="rab_uraian[]" value="<?= esc($row['uraian_item'] ?? '') ?>"></td>
-                                <td><input type="number" name="rab_jumlah[]" class="rab-jumlah" min="1" value="<?= (int) $row['jumlah'] ?>"></td>
-                                <td><input type="number" name="rab_harga[]" class="rab-harga" min="0" step="100" value="<?= (int) $row['harga_satuan'] ?>"></td>
-                                <td class="rab-subtotal">Rp <?= number_format($sub, 0, ',', '.') ?></td>
-                                <td><button type="button" class="table-action btn-hapus-rab">Hapus</button></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-            <div class="rab-footer">
-                <span class="rab-total-label">Total RAB</span>
-                <span class="rab-total-value" id="rab-total-display">Rp <?= number_format((float) ($rab['total_anggaran'] ?? 0), 0, ',', '.') ?></span>
-            </div>
-        </div>
-
         <div class="info-banner" style="margin-bottom: 0;">
             <div>
                 <strong>Dikirim kembali ke:</strong> <?= esc($targetPemeriksa) ?> (<?= esc($pengaju['jenis_organisasi'] ?? '-') ?>)
@@ -174,43 +135,14 @@ $rows = !empty($rabItems) ? $rabItems : [['uraian_item' => '', 'jumlah' => 1, 'h
         </form>
     <?php endforeach; ?>
 </div>
-
 <script>
-(function () {
-    const tbody = document.getElementById('rab-tbody');
-    const addBtn = document.getElementById('btn-tambah-rab');
-    const totalDisplay = document.getElementById('rab-total-display');
-    function fmt(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
-    function recalc() {
-        let total = 0;
-        tbody.querySelectorAll('.rab-row').forEach((r) => {
-            const j = Math.max(0, parseInt(r.querySelector('.rab-jumlah').value || '0', 10));
-            const h = Math.max(0, parseFloat(r.querySelector('.rab-harga').value || '0'));
-            const s = j * h;
-            r.querySelector('.rab-subtotal').textContent = fmt(s);
-            total += s;
-        });
-        totalDisplay.textContent = fmt(total);
-    }
-    addBtn.addEventListener('click', () => {
-        const tr = document.createElement('tr');
-        tr.className = 'rab-row';
-        tr.innerHTML = '<td><input type="text" name="rab_uraian[]"></td><td><input type="number" name="rab_jumlah[]" class="rab-jumlah" min="1" value="1"></td><td><input type="number" name="rab_harga[]" class="rab-harga" min="0" step="100" value="0"></td><td class="rab-subtotal">Rp 0</td><td><button type="button" class="table-action btn-hapus-rab">Hapus</button></td>';
-        tbody.appendChild(tr);
-        recalc();
-    });
-    tbody.addEventListener('input', (e) => {
-        if (e.target.classList.contains('rab-jumlah') || e.target.classList.contains('rab-harga')) recalc();
-    });
-    tbody.addEventListener('click', (e) => {
-        if (e.target.classList.contains('btn-hapus-rab')) {
-            const rows = tbody.querySelectorAll('.rab-row');
-            if (rows.length > 1) e.target.closest('.rab-row').remove();
-            recalc();
-        }
-    });
-    recalc();
-})();
+document.querySelectorAll('.js-revision-upload-zone').forEach(function (zone) {
+    const input = zone.querySelector('input[type="file"]');
+    const cancel = zone.querySelector('.js-cancel-upload');
+    if (!input || !cancel) return;
+    input.addEventListener('change', function () { cancel.style.display = input.files.length ? 'inline-block' : 'none'; });
+    cancel.addEventListener('click', function () { input.value = ''; cancel.style.display = 'none'; });
+});
 </script>
 
 <?= $this->endSection() ?>
