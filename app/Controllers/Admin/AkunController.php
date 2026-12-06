@@ -9,32 +9,47 @@ class AkunController extends BaseController
 {
     public function index()
     {
-        $penggunaModel = new PenggunaModel();
+        $db = \Config\Database::connect();
+        $q = trim((string) $this->request->getGet('q'));
+        $role = (int) $this->request->getGet('role');
+        $org = (int) $this->request->getGet('org');
+        $status = trim((string) $this->request->getGet('status'));
 
-        $data['pengguna'] = $penggunaModel
-            ->select('
-                pengguna.id_pengguna,
-                pengguna.nama,
-                pengguna.username_email,
-                pengguna.status_akun,
-                role.nama_role,
-                organisasi.nama_organisasi
-            ')
-            ->join('role', 'role.id_role = pengguna.id_role')
-            ->join(
-                'organisasi',
-                'organisasi.id_organisasi = pengguna.id_organisasi',
-                'left'
-            )
-            ->orderBy('pengguna.id_pengguna', 'ASC')
-            ->findAll();
+        $builder = $db->table('pengguna p')
+            ->select('p.id_pengguna, p.nama, p.username_email, p.status_akun, p.id_role, p.id_organisasi, r.nama_role, o.nama_organisasi')
+            ->join('role r', 'r.id_role = p.id_role')
+            ->join('organisasi o', 'o.id_organisasi = p.id_organisasi', 'left');
+        if ($q !== '') {
+            $builder->groupStart()->like('p.nama', $q)->orLike('p.username_email', $q)->groupEnd();
+        }
+        if ($role > 0) $builder->where('p.id_role', $role);
+        if ($org > 0) $builder->where('p.id_organisasi', $org);
+        if (in_array($status, ['Aktif', 'Nonaktif', 'Diblokir'], true)) $builder->where('p.status_akun', $status);
 
-        return view('admin/akun/index', $data);
+        $builder->orderBy('p.id_pengguna', 'ASC');
+        $pager = service('pager');
+        $page = max(1, (int) $this->request->getGet('page_akun'));
+        $total = clone $builder;
+        $pager->makeLinks($page, 15, $total->countAllResults(), 'default_full');
+        $pengguna = $builder->limit(15, ($page - 1) * 15)->get()->getResultArray();
+        return view('admin/akun/index', [
+            'pengguna' => $pengguna,
+            'pager' => $pager,
+            'page' => $page,
+            'pagerGroup' => 'akun',
+            'roles' => $db->table('role')->orderBy('id_role', 'ASC')->get()->getResultArray(),
+            'organisasi' => $db->table('organisasi')->where('status_aktif', 'Aktif')->orderBy('nama_organisasi', 'ASC')->get()->getResultArray(),
+            'filters' => compact('q', 'role', 'org', 'status'),
+        ]);
     }
 
     
     public function hapus($id)
     {
+        $currentId = (int) session()->get('id_pengguna');
+        if ((int) $id === $currentId) {
+            return redirect()->to(base_url('admin/akun'))->with('error', 'Admin tidak dapat menghapus akun sendiri.');
+        }
         $penggunaModel = new \App\Models\PenggunaModel();
 
         $akun = $penggunaModel->find($id);

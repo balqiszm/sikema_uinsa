@@ -36,7 +36,7 @@ class PemeriksaProfilController extends BaseController
         $penggunaModel = new PenggunaModel();
         $akun          = $penggunaModel->find($idPengguna);
 
-        if (!$akun || (int) $akun['id_role'] !== 2 || (int) session()->get('id_role') !== 2) {
+        if (!$akun || !in_array((int) $akun['id_role'], [2, 4], true) || !in_array((int) session()->get('id_role'), [2, 4], true)) {
             return $this->forbiddenOrRedirect();
         }
 
@@ -94,7 +94,7 @@ class PemeriksaProfilController extends BaseController
 
     private function getCurrentProdiProfile(): ?array
     {
-        if ((int) session()->get('id_role') !== 2) {
+        if (!in_array((int) session()->get('id_role'), [2, 4], true)) {
             return null;
         }
 
@@ -109,7 +109,7 @@ class PemeriksaProfilController extends BaseController
             ->join('role r', 'r.id_role = p.id_role', 'inner')
             ->join('organisasi o', 'o.id_organisasi = p.id_organisasi', 'left')
             ->where('p.id_pengguna', $idPengguna)
-            ->where('p.id_role', 2)
+            ->whereIn('p.id_role', [2, 4])
             ->get()
             ->getRowArray();
 
@@ -118,7 +118,7 @@ class PemeriksaProfilController extends BaseController
 
     private function forbiddenOrRedirect()
     {
-        if ((int) session()->get('id_role') !== 2) {
+        if (!in_array((int) session()->get('id_role'), [2, 4], true)) {
             $body = is_file(APPPATH . 'Views/errors/403.php')
                 ? view('errors/403')
                 : '403 Forbidden – Akses tidak diperbolehkan.';

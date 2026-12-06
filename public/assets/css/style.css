@@ -497,6 +497,7 @@ body {
 }
 
 .account-search {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -644,6 +645,41 @@ body {
     background: #eaf5ef;
 }
 
+.pagination-links {
+    padding: 14px 20px 18px;
+    background: white;
+    border-top: 1px solid var(--border);
+}
+.si-pagination ul {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.si-pagination li { list-style: none; margin: 0; padding: 0; }
+.si-pagination a,
+.si-pagination span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: white;
+    color: var(--green-dark);
+    text-decoration: none;
+    font-size: 10px;
+    font-weight: 700;
+}
+.si-pagination li.active span { background: var(--green-dark); color: white; border-color: var(--green-dark); }
+.si-pagination li.disabled span { color: #a8b3ad; background: #f7faf8; }
+.si-pagination a:hover { background: #eaf5ef; border-color: var(--green-soft); }
+
 @media (max-width: 600px) {
     .account-toolbar {
         align-items: stretch;
@@ -746,15 +782,33 @@ body {
 }
 
 
-.btn-danger {
-    background: #dc3545;
-    color: white;
-    border: none;
+.btn-primary, .btn-secondary, .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    border: 0;
     padding: 8px 14px;
     border-radius: 8px;
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
+}
+
+.btn-primary {
+    background: var(--green-dark);
+    color: white;
+}
+.btn-primary:hover { background: var(--green-main); }
+.btn-secondary {
+    background: #eef2f7;
+    color: #334155;
+}
+.btn-secondary:hover { background: #e2e8f0; }
+
+.btn-danger {
+    background: #dc3545;
+    color: white;
 }
 
 .btn-danger:hover {
@@ -1577,6 +1631,18 @@ input[type="checkbox"] {
     padding: 8px 14px;
     background: #f1f6f3;
     border-bottom: 1px solid var(--border);
+}
+
+.table-filter-row select,
+.col-filter-select {
+    width: 100%;
+    min-width: 110px;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text-main);
+    font: inherit;
 }
 
 .col-filter-select {

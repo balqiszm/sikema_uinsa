@@ -16,7 +16,7 @@ class TambahOrganisasiController extends BaseController
             ->get()
             ->getResultArray();
 
-        return view('admin/peran_unit/tambah_organisasi', $data);
+        return view('admin/peran_unit/tambah', $data);
     }
 
     public function simpan()
@@ -101,6 +101,13 @@ class TambahOrganisasiController extends BaseController
 
         $idInduk = $this->request->getPost('id_induk') ?: null;
 
+        if ($idInduk !== null) {
+            $parent = $db->table('organisasi')->where('id_organisasi', $idInduk)->get()->getRowArray();
+            if (!$parent || $this->createsCycle($db, (int) $id, (int) $idInduk)) {
+                return redirect()->back()->withInput()->with('error', 'Organisasi induk tidak valid atau membentuk siklus hierarki.');
+            }
+        }
+
         // Organisasi tidak boleh menjadi induk dirinya sendiri
         if ($idInduk == $id) {
             return redirect()->back()
@@ -162,6 +169,17 @@ class TambahOrganisasiController extends BaseController
             ->with('success', 'Unit organisasi berhasil dihapus.');
     }
 
-
+    private function createsCycle($db, int $childId, int $parentId): bool
+    {
+        $seen = [];
+        $current = $parentId;
+        while ($current > 0) {
+            if ($current === $childId || isset($seen[$current])) return true;
+            $seen[$current] = true;
+            $row = $db->table('organisasi')->select('id_induk')->where('id_organisasi', $current)->get()->getRowArray();
+            $current = (int) ($row['id_induk'] ?? 0);
+        }
+        return false;
+    }
 }
     

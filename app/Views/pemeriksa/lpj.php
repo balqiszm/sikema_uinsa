@@ -18,7 +18,7 @@ $isProdi         = $currentRoleId === 2;
 $isRiwayat       = !empty($isRiwayatMode);
 $fileInfo        = $lpjFileInfo ?? ['status' => !empty($lpj['file_lpj']) ? 'valid' : 'not_uploaded'];
 $hasValidLpjFile = ($fileInfo['status'] ?? '') === 'valid';
-$showRealisasi   = !$isProdi && !empty($realisasiItems);
+$showRealisasi   = !$isProdi && !$isWarek && !empty($realisasiItems);
 $totalRab        = (float) ($rab['total_anggaran'] ?? 0);
 $nominalCair     = (float) ($dana['nominal'] ?? 0);
 $totalReal       = (float) ($lpj['total_realisasi'] ?? 0);

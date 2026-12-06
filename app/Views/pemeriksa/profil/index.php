@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('title') ?>
-Profil Saya
+Profil Pemeriksa
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>

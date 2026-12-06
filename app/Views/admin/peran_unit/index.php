@@ -34,9 +34,7 @@ Peran & Unit
                 <p>Daftar peran yang tersedia dalam sistem.</p>
             </div>
 
-            <button class="primary-button" type="button">
-                + Tambah Peran
-            </button>
+            <span class="secondary-button" title="Role inti RBAC tidak dikelola dinamis">Role inti RBAC</span>
         </div>
 
         <div class="table-wrapper">
@@ -99,7 +97,10 @@ Peran & Unit
                     <tr>
                         <th>No.</th>
                         <th>Nama Unit</th>
-                        <th>Tingkat</th>
+                        <th>Jenis Organisasi</th>
+                        <th>Organisasi Induk</th>
+                        <th>Prodi/Fakultas Induk</th>
+                        <th>Status</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -112,14 +113,6 @@ Peran & Unit
                             <td><?= esc($item['nama_induk'] ?? '-') ?></td>
                             <td><?= esc($item['prodi_fakultas_induk'] ?? '-') ?></td>
                             <td><?= esc($item['status_aktif']) ?></td>
-                            <td style="white-space: nowrap;">
-                                <a
-                                    href="<?= base_url('admin/organisasi/edit/' . $item['id_organisasi']) ?>"
-                                    class="btn-secondary"
-                                >
-                                    Edit
-                                </a>
-                            </td>
                             <td style="white-space: nowrap;">
                                 <a
                                     href="<?= base_url('admin/organisasi/edit/' . $item['id_organisasi']) ?>"

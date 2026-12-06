@@ -22,6 +22,7 @@ class Pager extends BaseConfig
      */
     public array $templates = [
         'default_full'   => 'CodeIgniter\Pager\Views\default_full',
+        'si_kema'        => 'App\Views\pagers\si_kema',
         'default_simple' => 'CodeIgniter\Pager\Views\default_simple',
         'default_head'   => 'CodeIgniter\Pager\Views\default_head',
     ];

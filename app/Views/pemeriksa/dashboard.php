@@ -33,8 +33,9 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
 </div>
 
 <?php $isProdi = ((int) ($roleId ?? session()->get('id_role')) === 2); ?>
+<?php $isWarek = ((int) ($roleId ?? session()->get('id_role')) === 4); ?>
 
-<?php if (!$isProdi): ?>
+<?php if (!$isProdi && !$isWarek): ?>
 <section class="reviewer-section">
     <div class="reviewer-section-heading">
         <div>

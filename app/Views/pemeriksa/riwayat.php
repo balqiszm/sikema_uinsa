@@ -7,13 +7,14 @@ Riwayat Pemeriksaan
 <?= $this->section('content') ?>
 
 <?php
-$buildSortUrl = static function (string $col) use ($sort, $dir, $term, $objekFilter, $keputusanFilter, $orgFilter): string {
+$isProdi = ((int) ($roleId ?? session()->get('id_role')) === 2);
+$buildSortUrl = static function (string $col) use ($sort, $dir, $term, $objekFilter, $keputusanFilter, $orgFilter, $isProdi): string {
     $nextDir = ($sort === $col && $dir === 'asc') ? 'desc' : 'asc';
     $params  = array_filter([
         'q'         => $term,
         'objek'     => $objekFilter,
         'keputusan' => $keputusanFilter,
-        'org'       => $orgFilter,
+        'org'       => $isProdi ? '' : $orgFilter,
         'sort'      => $col,
         'dir'       => $nextDir,
     ], static fn ($v): bool => $v !== '');
@@ -31,7 +32,7 @@ $keputusanLabels = [
     'Revisi' => 'Perlu Revisi',
     'Tolak'  => 'Ditolak',
 ];
-$hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== '' || $orgFilter !== '');
+$hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== '' || (!$isProdi && $orgFilter !== ''));
 ?>
 
 <div class="page-heading">
@@ -44,7 +45,9 @@ $hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== 
 <form action="<?= base_url('pemeriksa/riwayat') ?>" method="get" class="review-filter">
     <input type="hidden" name="objek" value="<?= esc($objekFilter) ?>">
     <input type="hidden" name="keputusan" value="<?= esc($keputusanFilter) ?>">
-    <input type="hidden" name="org" value="<?= esc($orgFilter) ?>">
+    <?php if (!$isProdi): ?>
+        <input type="hidden" name="org" value="<?= esc($orgFilter) ?>">
+    <?php endif; ?>
     <input type="hidden" name="sort" value="<?= esc($sort) ?>">
     <input type="hidden" name="dir" value="<?= esc($dir) ?>">
     <input type="search" name="q" value="<?= esc($term) ?>" placeholder="Cari nomor, nama pengajuan, organisasi, atau catatan...">
@@ -89,6 +92,7 @@ $hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== 
                         <th></th>
                         <th></th>
                         <th>
+                            <?php if (!$isProdi): ?>
                             <select name="org" class="col-filter-select" aria-label="Filter organisasi" onchange="this.form.submit()">
                                 <option value="">Semua organisasi</option>
                                 <?php foreach ($availableOrgs as $org): ?>
@@ -97,6 +101,7 @@ $hasActiveFilter = ($term !== '' || $objekFilter !== '' || $keputusanFilter !== 
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php endif; ?>
                         </th>
                         <th>
                             <select name="objek" class="col-filter-select" aria-label="Filter jenis pemeriksaan" onchange="this.form.submit()">

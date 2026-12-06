@@ -121,7 +121,7 @@ $isRiwayatNav = str_starts_with($uri, 'pemeriksa/riwayat')
                 <?php endif; ?>
             </a>
 
-<?php if ($roleId === 2): ?>
+<?php if (in_array($roleId, [2, 4], true)): ?>
             <a href="<?= base_url('pemeriksa/profil') ?>"
                 class="nav-link <?= str_starts_with($uri, 'pemeriksa/profil') ? 'active' : '' ?>">
                 <span class="nav-icon">◉</span>

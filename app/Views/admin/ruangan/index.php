@@ -12,16 +12,18 @@ Data Ruangan
     <p>Kelola informasi ruangan yang digunakan dalam peminjaman kegiatan.</p>
 </div>
 
-<div class="account-toolbar">
+<form class="account-toolbar" method="get" action="<?= base_url('admin/ruangan') ?>">
     <div class="account-search">
         <span>⌕</span>
-        <input type="search" placeholder="Cari nama ruangan atau gedung...">
+        <input type="search" name="q" value="<?= esc($q) ?>" placeholder="Cari nama ruangan, gedung, atau pengelola...">
     </div>
+    <button type="submit" class="primary-button">Cari</button>
+    <a href="<?= base_url('admin/ruangan') ?>" class="secondary-button">Reset</a>
 
     <a href="<?= base_url('admin/ruangan/tambah') ?>" class="btn-primary">
         + Tambah Ruangan
     </a>
-</div>
+</form>
 
 <div class="account-table-card">
 
@@ -39,6 +41,7 @@ Data Ruangan
                     <th>Gedung / Lokasi</th>
                     <th>Kapasitas</th>
                     <th>Pengelola</th>
+                    <th>Status</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -50,7 +53,7 @@ Data Ruangan
                         <td><?= esc($item['gedung_lokasi']) ?></td>
                         <td><?= esc($item['kapasitas']) ?> orang</td>
                         <td><?= esc($item['pengelola'] ?? '-') ?></td>
-                        <td><?= esc($item['status_aktif']) ?></td>                        
+                        <td><?= esc($item['status_aktif']) ?></td>
                         <td>
                             <a
                                 href="<?= base_url('admin/ruangan/edit/' . $item['id_ruangan']) ?>"
@@ -77,6 +80,9 @@ Data Ruangan
         </table>
     </div>
 
+    <?php if (!empty($pager)): ?>
+        <div class="pagination-links"><?= $pager->links('ruangan', 'si_kema') ?></div>
+    <?php endif; ?>
 </div>
 
 <div class="authority-notice">

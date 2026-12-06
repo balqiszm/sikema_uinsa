@@ -24,17 +24,19 @@ Kelola Akun
     </div>
 <?php endif; ?>
 
-<div class="account-toolbar">
+<form class="account-toolbar" method="get" action="<?= base_url('admin/akun') ?>">
     <div class="account-search">
         <span>⌕</span>
-        <input type="search" placeholder="Cari nama atau username...">
+        <input type="search" name="q" value="<?= esc($filters['q']) ?>" placeholder="Cari nama atau email...">
     </div>
+    <button type="submit" class="primary-button">Cari</button>
+    <a href="<?= base_url('admin/akun') ?>" class="secondary-button">Reset</a>
 
     <a href="<?= base_url('admin/akun/tambah') ?>"
         class="primary-button">
         + Tambah Akun
     </a>
-</div>
+</form>
 
 <div class="account-table-card">
     <div class="table-heading">
@@ -42,6 +44,9 @@ Kelola Akun
         <span>Data akun sistem</span>
     </div>
 
+    <form method="get" action="<?= base_url('admin/akun') ?>">
+        <input type="hidden" name="q" value="<?= esc($filters['q']) ?>">
+        <input type="hidden" name="page_akun" value="<?= esc($page ?? 1) ?>">
     <div class="table-wrapper">
         <table class="account-table">
             <thead>
@@ -53,6 +58,13 @@ Kelola Akun
                     <th>Organisasi</th>
                     <th>Status</th>
                     <th>Aksi</th>
+                </tr>
+                <tr class="table-filter-row">
+                    <th></th><th></th><th></th>
+                    <th><select name="role" aria-label="Filter peran" onchange="this.form.submit()"><option value="0">Semua peran</option><?php foreach ($roles as $role): ?><option value="<?= $role['id_role'] ?>" <?= $filters['role'] == $role['id_role'] ? 'selected' : '' ?>><?= esc($role['nama_role']) ?></option><?php endforeach; ?></select></th>
+                    <th><select name="org" aria-label="Filter organisasi" onchange="this.form.submit()"><option value="0">Semua organisasi</option><?php foreach ($organisasi as $item): ?><option value="<?= $item['id_organisasi'] ?>" <?= $filters['org'] == $item['id_organisasi'] ? 'selected' : '' ?>><?= esc($item['nama_organisasi']) ?></option><?php endforeach; ?></select></th>
+                    <th><select name="status" aria-label="Filter status" onchange="this.form.submit()"><option value="">Semua status</option><?php foreach (['Aktif','Nonaktif','Diblokir'] as $item): ?><option value="<?= $item ?>" <?= $filters['status'] === $item ? 'selected' : '' ?>><?= $item ?></option><?php endforeach; ?></select></th>
+                    <th></th>
                 </tr>
             </thead>
 
@@ -95,6 +107,9 @@ Kelola Akun
 
         </table>
     </div>
+    </form>
+    <?php if (!empty($pager)): ?>
+        <div class="pagination-links"><?= $pager->links('akun', 'si_kema') ?></div>
+    <?php endif; ?>
 </div>
-
 <?= $this->endSection() ?>

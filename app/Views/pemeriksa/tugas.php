@@ -7,13 +7,14 @@ Inbox Pemeriksaan
 <?= $this->section('content') ?>
 
 <?php
-$buildSortUrl = static function (string $col) use ($sort, $dir, $term, $type, $statusFilter, $orgFilter): string {
+$isProdi = ((int) ($roleId ?? session()->get('id_role')) === 2);
+$buildSortUrl = static function (string $col) use ($sort, $dir, $term, $type, $statusFilter, $orgFilter, $isProdi): string {
     $nextDir = ($sort === $col && $dir === 'asc') ? 'desc' : 'asc';
     $params  = array_filter([
         'q'      => $term,
         'jenis'  => $type,
         'status' => $statusFilter,
-        'org'    => $orgFilter,
+        'org'    => $isProdi ? '' : $orgFilter,
         'sort'   => $col,
         'dir'    => $nextDir,
     ], static fn ($v): bool => $v !== '');
@@ -39,7 +40,9 @@ $hasActiveFilter = ($term !== '' || $type !== '' || $statusFilter !== '' || $org
 <form action="<?= base_url('pemeriksa/tugas') ?>" method="get" class="review-filter">
     <input type="hidden" name="jenis" value="<?= esc($type) ?>">
     <input type="hidden" name="status" value="<?= esc($statusFilter) ?>">
-    <input type="hidden" name="org" value="<?= esc($orgFilter) ?>">
+    <?php if (!$isProdi): ?>
+        <input type="hidden" name="org" value="<?= esc($orgFilter) ?>">
+    <?php endif; ?>
     <input type="hidden" name="sort" value="<?= esc($sort) ?>">
     <input type="hidden" name="dir" value="<?= esc($dir) ?>">
     <input type="search" name="q" value="<?= esc($term) ?>" placeholder="Cari nomor, nama kegiatan, pemohon, atau organisasi...">
@@ -84,6 +87,7 @@ $hasActiveFilter = ($term !== '' || $type !== '' || $statusFilter !== '' || $org
                         <th></th>
                         <th></th>
                         <th>
+                            <?php if (!$isProdi): ?>
                             <select name="org" class="col-filter-select" aria-label="Filter organisasi" onchange="this.form.submit()">
                                 <option value="">Semua organisasi</option>
                                 <?php foreach ($availableOrgs as $org): ?>
@@ -92,6 +96,7 @@ $hasActiveFilter = ($term !== '' || $type !== '' || $statusFilter !== '' || $org
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php endif; ?>
                         </th>
                         <th></th>
                         <th>

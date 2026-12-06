@@ -100,7 +100,7 @@ class PemeriksaController extends BaseController
             ));
         }
 
-        if ($orgFilter !== '') {
+        if ($orgFilter !== '' && $roleId !== 2) {
             $tasks = array_values(array_filter(
                 $tasks,
                 static fn (array $task): bool => strcasecmp((string) $task['organization'], $orgFilter) === 0
@@ -128,6 +128,12 @@ class PemeriksaController extends BaseController
             return $dir === 'asc' ? $cmp : -$cmp;
         });
 
+        $inboxContext = $this->inboxContextQuery($term, $type, $statusFilter, $orgFilter, $sort, $dir);
+        foreach ($tasks as &$task) {
+            $task['url'] .= $inboxContext;
+        }
+        unset($task);
+
         return view('pemeriksa/tugas', [
             'tasks'             => $tasks,
             'type'              => $type,
@@ -139,6 +145,7 @@ class PemeriksaController extends BaseController
             'allowedTypes'      => $allowedTypes,
             'availableStatuses' => $availableStatuses,
             'availableOrgs'     => $availableOrgs,
+            'roleId'            => $roleId,
         ]);
     }
 
@@ -158,7 +165,7 @@ class PemeriksaController extends BaseController
         $objekFilter     = in_array($objekFilter, $allowedObjects, true) ? $objekFilter : '';
         $keputusanFilter = trim((string) $this->request->getGet('keputusan'));
         $keputusanFilter = in_array($keputusanFilter, ['Setuju', 'Revisi', 'Tolak'], true) ? $keputusanFilter : '';
-        $orgFilter       = trim((string) $this->request->getGet('org'));
+        $orgFilter       = $roleId === 2 ? '' : trim((string) $this->request->getGet('org'));
         $term            = trim((string) $this->request->getGet('q'));
         $sort            = strtolower(trim((string) $this->request->getGet('sort')));
         $sort            = in_array($sort, ['nomor', 'waktu'], true) ? $sort : 'waktu';
@@ -217,7 +224,7 @@ class PemeriksaController extends BaseController
         if ($keputusanFilter !== '') {
             $builder->where('k.keputusan', $keputusanFilter);
         }
-        if ($orgFilter !== '') {
+        if ($orgFilter !== '' && $roleId !== 2) {
             $builder->where('COALESCE(op.nama_organisasi, om.nama_organisasi) =', $orgFilter, false);
         }
         if ($term !== '') {
@@ -262,6 +269,7 @@ class PemeriksaController extends BaseController
 
         return view('pemeriksa/riwayat', [
             'history'         => $history,
+            'roleId'          => $roleId,
             'objekFilter'     => $objekFilter,
             'keputusanFilter' => $keputusanFilter,
             'orgFilter'       => $orgFilter,
@@ -419,6 +427,9 @@ class PemeriksaController extends BaseController
     public function ruangan(int $id)
     {
         $roleId = (int) session()->get('id_role');
+        if ($roleId !== 3) {
+            return $this->response->setStatusCode(403)->setBody('403 Forbidden – Wakil Rektor tidak memiliki akses detail peminjaman ruangan.');
+        }
         if ($roleId === 2) {
             $body = is_file(APPPATH . 'Views/errors/403.php')
                 ? view('errors/403')
@@ -1111,6 +1122,34 @@ class PemeriksaController extends BaseController
     /**
      * @return list<array<string, mixed>>
      */
+    private function inboxContextQuery(string $term, string $type, string $status, string $org, string $sort, string $dir): string
+    {
+        $roleId = (int) session()->get('id_role');
+        $params = array_filter([
+            'q' => $term,
+            'jenis' => $type,
+            'status' => $status,
+            'org' => $roleId === 2 ? '' : $org,
+            'sort' => $sort,
+            'dir' => $dir,
+        ], static fn ($value): bool => $value !== '');
+        return $params ? '?' . http_build_query($params) : '';
+    }
+
+    private function inboxContextQueryFromRequest(): string
+    {
+        $roleId = (int) session()->get('id_role');
+        $params = array_filter([
+            'q' => trim((string) $this->request->getGet('q')),
+            'jenis' => trim((string) $this->request->getGet('jenis')),
+            'status' => trim((string) $this->request->getGet('status')),
+            'org' => $roleId === 2 ? '' : trim((string) $this->request->getGet('org')),
+            'sort' => in_array($this->request->getGet('sort'), ['nomor', 'waktu'], true) ? $this->request->getGet('sort') : 'waktu',
+            'dir' => in_array($this->request->getGet('dir'), ['asc', 'desc'], true) ? $this->request->getGet('dir') : 'desc',
+        ], static fn ($value): bool => $value !== '');
+        return $params ? '?' . http_build_query($params) : '';
+    }
+
     private function getPendingTasks(string $type = ''): array
     {
         $roleId = (int) session()->get('id_role');
@@ -1776,7 +1815,7 @@ class PemeriksaController extends BaseController
                 'isRiwayatMode' => false,
                 'invalid'       => false,
                 'decision'      => null,
-                'backUrl'       => base_url('pemeriksa/tugas'),
+                'backUrl'       => base_url('pemeriksa/tugas') . $this->inboxContextQueryFromRequest(),
                 'backLabel'     => 'Kembali ke Inbox',
             ];
         }

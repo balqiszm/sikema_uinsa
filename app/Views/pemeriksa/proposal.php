@@ -15,8 +15,9 @@ $statusClass = match ($pengajuan['status_pengajuan']) {
 };
 $currentRoleId = (int) ($roleId ?? session()->get('id_role'));
 $isProdi       = $currentRoleId === 2;
+$isWarek       = $currentRoleId === 4;
 $isRiwayat     = !empty($isRiwayatMode);
-$showRabCard   = !$isProdi && $rab && (!empty($items) || (float) ($rab['total_anggaran'] ?? 0) > 0);
+$showRabCard   = !$isProdi && !$isWarek && $rab && (!empty($items) || (float) ($rab['total_anggaran'] ?? 0) > 0);
 $hasNewerVersion = $isRiwayat
     && !empty($latestProposal)
     && !empty($proposal)
@@ -118,7 +119,7 @@ $hasNewerVersion = $isRiwayat
         <?php if ($room): ?>
             <div class="review-files">
                 <h4>Peminjaman Ruangan Terkait</h4>
-                <?php if ($isProdi): ?>
+                <?php if ($isProdi || $isWarek): ?>
                     <div class="file-item">
                         <span><?= esc($room['kode_peminjaman']) ?> · <?= esc($room['nama_ruangan'] ?: 'Ruangan') ?> · <?= esc($room['status_peminjaman']) ?></span>
                     </div>

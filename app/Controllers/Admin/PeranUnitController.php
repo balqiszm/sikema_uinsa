@@ -22,6 +22,7 @@ class PeranUnitController extends BaseController
                 organisasi.id_organisasi,
                 organisasi.nama_organisasi,
                 organisasi.jenis_organisasi,
+                organisasi.id_induk,
                 organisasi.prodi_fakultas_induk,
                 organisasi.status_aktif,
                 induk.nama_organisasi AS nama_induk
