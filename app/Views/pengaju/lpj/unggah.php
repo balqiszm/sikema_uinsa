@@ -142,13 +142,6 @@ $basisDana   = $nominalCair > 0 ? $nominalCair : $totalRab;
             </div>
         </div>
 
-        <div class="info-banner" style="margin: 14px 0;">
-            <div>
-                <strong>Verifikator LPJ (BR-11)</strong>
-                <p style="margin-top: 2px;">Setelah dikirim, LPJ akan diperiksa oleh <strong><?= esc($verifikator['label'] ?? 'Pemeriksa') ?></strong>.</p>
-            </div>
-        </div>
-
         <div class="proposal-actions">
             <a href="<?= base_url('pengaju/lpj') ?>" class="secondary-button">← Kembali</a>
             <div class="proposal-actions-right">

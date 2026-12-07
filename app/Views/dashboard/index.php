@@ -67,15 +67,4 @@ Dashboard Admin
     </div>
 </section>
 
-<div class="authority-notice">
-    <div class="notice-icon">◷</div>
-    <div>
-        <strong>Batas kewenangan Admin</strong>
-        <p>
-            Admin mengelola akun, peran, unit organisasi, dan data ruangan.
-            Admin tidak ikut memutuskan persetujuan pengajuan (SRS 2.7).
-        </p>
-    </div>
-</div>
-
 <?= $this->endSection() ?>

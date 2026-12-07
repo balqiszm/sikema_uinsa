@@ -179,7 +179,6 @@ $hasNewerVersion = $isRiwayat
     <div class="info-banner">
         <div>
             <strong>Proposal tidak sedang menunggu keputusan Anda.</strong>
-            <p>Anda tetap dapat melihat riwayat pemeriksaan sesuai kewenangan.</p>
         </div>
     </div>
 <?php endif; ?>

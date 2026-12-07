@@ -128,13 +128,6 @@ Ajukan Peminjaman Ruangan
                     Pilih ruangan dan tanggal untuk memeriksa jadwal.
                 </div>
             </div>
-
-            <div class="info-banner" style="margin-top: 16px;">
-                <div>
-                    <strong>Alur Pemeriksaan (BR-06)</strong>
-                    <p style="margin-top: 2px;">Permohonan peminjaman ruangan akan diperiksa oleh Fakultas/Akademik sebelum Nota Dinas diterbitkan.</p>
-                </div>
-            </div>
         </div>
     </div>
 

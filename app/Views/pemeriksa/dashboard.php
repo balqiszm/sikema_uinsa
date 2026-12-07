@@ -41,7 +41,7 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
             <h2>Inbox Pemeriksaan</h2>
             <p><?= $isProdi
                 ? 'Daftar proposal HIMA dan LPJ yang menunggu pemeriksaan Anda.'
-                : 'Daftar proposal, peminjaman, pengajuan dana, dan LPJ sesuai kewenangan Anda.' ?></p>
+                : 'Daftar proposal, peminjaman, pendanaan, dan LPJ.' ?></p>
         </div>
         <a href="<?= base_url('pemeriksa/tugas') ?>" class="secondary-button">Lihat Semua Tugas</a>
     </div>
@@ -82,13 +82,5 @@ Dashboard <?= esc(session()->get('nama_role') ?? 'Pemeriksa') ?>
         <?php endif; ?>
     </div>
 </section>
-
-<div class="authority-notice">
-    <span class="notice-icon">ⓘ</span>
-    <div>
-        <strong>Setiap keputusan tercatat</strong>
-        <p>Keputusan, catatan pemeriksaan, penerusan tugas, dan dokumen resmi tersimpan di riwayat pengajuan.</p>
-    </div>
-</div>
 
 <?= $this->endSection() ?>

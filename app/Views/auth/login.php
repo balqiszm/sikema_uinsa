@@ -142,10 +142,6 @@
         </section>
     </main>
 
-    <footer class="login-srs-footer">
-        Layar 01 / 23 · Fitur SRS 1.1 · 1.2 · 1.3 · 1.5
-    </footer>
-
     <script>
         (function () {
             const passwordInput = document.getElementById('login-password');

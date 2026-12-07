@@ -88,16 +88,4 @@ Data Ruangan
     <?php endif; ?>
 </div>
 
-<div class="authority-notice">
-    <div class="notice-icon">◷</div>
-
-    <div>
-        <strong>Informasi pengelolaan ruangan</strong>
-        <p>
-            Data ruangan digunakan sebagai dasar pemeriksaan
-            ketersediaan dan bentrokan jadwal peminjaman.
-        </p>
-    </div>
-</div>
-
 <?= $this->endSection() ?>

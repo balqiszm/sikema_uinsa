@@ -35,7 +35,7 @@ Peran & Unit
                 <p>Daftar peran yang tersedia dalam sistem.</p>
             </div>
 
-            <span class="secondary-button" title="Role inti RBAC tidak dikelola dinamis">Role inti RBAC</span>
+            <span class="secondary-button">Role inti RBAC</span>
         </div>
 
         <div class="table-wrapper">
@@ -57,17 +57,17 @@ Peran & Unit
                     <tr>
                         <td>2</td>
                         <td>Prodi</td>
-                        <td>Memeriksa pengajuan sesuai kewenangan Prodi.</td>
+                        <td></td>
                     </tr>
                     <tr>
                         <td>3</td>
                         <td>Fakultas</td>
-                        <td>Memeriksa pengajuan sesuai kewenangan Fakultas.</td>
+                        <td></td>
                     </tr>
                     <tr>
                         <td>4</td>
                         <td>Wakil Rektor</td>
-                        <td>Memeriksa pengajuan tingkat universitas.</td>
+                        <td></td>
                     </tr>
                     <tr>
                         <td>5</td>
@@ -147,18 +147,6 @@ Peran & Unit
         </div>
     </section>
 
-</div>
-
-<div class="authority-notice">
-    <div class="notice-icon">◷</div>
-
-    <div>
-        <strong>Pengaturan jalur pemeriksa</strong>
-        <p>
-            Peran dan unit organisasi digunakan untuk menentukan
-            kewenangan pemeriksaan pengajuan sesuai struktur SI-KEMA.
-        </p>
-    </div>
 </div>
 
 <?= $this->endSection() ?>

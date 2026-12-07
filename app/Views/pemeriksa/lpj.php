@@ -223,7 +223,6 @@ $hasNewerLpj     = $isRiwayat
     <div class="info-banner">
         <div>
             <strong>LPJ ini tidak sedang menunggu keputusan Anda.</strong>
-            <p>Anda tetap dapat melihat dokumen dan riwayat pemeriksaan sesuai kewenangan.</p>
         </div>
     </div>
 <?php endif; ?>

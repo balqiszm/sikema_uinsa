@@ -61,13 +61,6 @@ Ajukan Dana Kegiatan
                 <input type="number" id="nominal" name="nominal" class="form-input" min="1" step="1" value="<?= (int) ($rab['total_anggaran'] ?? 0) ?>" required>
             </div>
 
-            <div class="info-banner" style="margin-bottom: 16px;">
-                <div>
-                    <strong>Ketentuan (UC-10 &amp; BR-09)</strong>
-                    <p style="margin-top: 2px;">Pengajuan dana akan dikirim ke pemeriksa RAB sesuai tingkat organisasi untuk verifikasi anggaran dan pencairan.</p>
-                </div>
-            </div>
-
             <div class="form-actions">
                 <a href="<?= base_url('pengaju/sk-dana') ?>" class="secondary-button">← Kembali</a>
                 <button type="submit" class="primary-button">Kirim Pengajuan Dana</button>

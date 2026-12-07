@@ -31,8 +31,8 @@ class PemeriksaController extends BaseController
         ];
         $focus = match ($roleId) {
             2 => 'Fokus Prodi: proposal HIMA dan LPJ yang menunggu verifikasi.',
-            3 => 'Fokus Fakultas/Akademik: proposal, peminjaman ruangan, dana, dan LPJ sesuai kewenangan.',
-            4 => 'Fokus Wakil Rektor: proposal dan dana organisasi universitas, penerbitan SK, serta LPJ.',
+            3 => 'Fokus Fakultas/Akademik: proposal, peminjaman ruangan, pendanaan, dan LPJ.',
+            4 => 'Fokus Wakil Rektor: proposal, pendanaan organisasi universitas, penerbitan SK, serta LPJ.',
             default => 'Tugas pemeriksaan berdasarkan kewenangan Anda.',
         };
 
@@ -53,12 +53,10 @@ class PemeriksaController extends BaseController
             3 => [
                 'proposal' => 'Proposal',
                 'ruangan'  => 'Peminjaman Ruangan',
-                'dana'     => 'Pengajuan Dana',
                 'lpj'      => 'LPJ',
             ],
             4 => [
                 'proposal' => 'Proposal',
-                'dana'     => 'Pengajuan Dana',
                 'lpj'      => 'LPJ',
             ],
             default => [],
@@ -164,8 +162,8 @@ class PemeriksaController extends BaseController
 
         $allowedObjects = match ($roleId) {
             2 => ['Proposal', 'LPJ'],
-            3 => ['Proposal', 'Peminjaman Ruangan', 'Pengajuan Dana', 'LPJ'],
-            4 => ['Proposal', 'Pengajuan Dana', 'LPJ'],
+            3 => ['Proposal', 'Peminjaman Ruangan', 'LPJ'],
+            4 => ['Proposal', 'LPJ'],
             default => [],
         };
 
@@ -1254,7 +1252,8 @@ class PemeriksaController extends BaseController
             }
         }
 
-        if (($type === '' || $type === 'dana') && in_array($roleId, [3, 4], true)) {
+        $includeStandaloneDana = false;
+        if ($includeStandaloneDana && $type === 'dana' && in_array($roleId, [3, 4], true)) {
             $fundTypes = $roleId === 4
                 ? ['UKM Universitas', 'DEMA Universitas']
                 : ['HIMA', 'UKM Fakultas', 'DEMA Fakultas'];
@@ -2066,8 +2065,8 @@ class PemeriksaController extends BaseController
         $actorId = (int) session()->get('id_pengguna');
         $allowedObjects = match ($roleId) {
             2 => ['Proposal', 'LPJ'],
-            3 => ['Proposal', 'Peminjaman Ruangan', 'Pengajuan Dana', 'LPJ'],
-            4 => ['Proposal', 'Pengajuan Dana', 'LPJ'],
+            3 => ['Proposal', 'Peminjaman Ruangan', 'LPJ'],
+            4 => ['Proposal', 'LPJ'],
             default => [],
         };
 
