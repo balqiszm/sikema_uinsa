@@ -585,7 +585,7 @@ class PemeriksaController extends BaseController
     {
         $lpj = $this->getLpjReview($id);
         $roleId = (int) session()->get('id_role');
-        if (!$lpj || $lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
+        if (!$lpj || $lpj['status_verifikasi'] === 'Draft' || !$this->canViewLpj($lpj)) {
             return redirect()->to(base_url('pemeriksa/tugas'))
                 ->with('error', 'LPJ tidak ditemukan atau berada di luar kewenangan Anda.');
         }
@@ -642,7 +642,8 @@ class PemeriksaController extends BaseController
         $canReview = !$isRiwayatMode
             && $latestLpj
             && (int) $latestLpj['id_lpj'] === $id
-            && $lpj['status_verifikasi'] === 'Belum Diperiksa';
+            && in_array($lpj['status_verifikasi'], ['Belum Diperiksa', 'Diproses'], true)
+            && $this->isAssignedLpj($lpj);
 
         $previewParams = [];
         if ($isRiwayatMode) {
@@ -705,7 +706,7 @@ class PemeriksaController extends BaseController
             ]));
         }
 
-        if ($lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
+        if ($lpj['status_verifikasi'] === 'Draft' || !$this->canViewLpj($lpj)) {
             return $this->response->setStatusCode(403)->setBody(view('pemeriksa/lpj_preview', [
                 'pengajuan'   => ['id_pengajuan' => (int) $lpj['id_pengajuan'], 'kode_pengajuan' => '-', 'nama_kegiatan' => 'Akses Ditolak'],
                 'lpj'         => null,
@@ -755,7 +756,7 @@ class PemeriksaController extends BaseController
                 ->setBody('Data LPJ tidak ditemukan.');
         }
 
-        if ($lpj['status_verifikasi'] === 'Draft' || PemeriksaWorkflow::lpjReviewerRole($lpj['jenis_organisasi']) !== $roleId) {
+        if ($lpj['status_verifikasi'] === 'Draft' || !$this->canViewLpj($lpj)) {
             return $this->response->setStatusCode(403)
                 ->setContentType('text/plain', 'UTF-8')
                 ->setBody('Anda tidak memiliki hak akses untuk mengunduh dokumen LPJ ini.');
@@ -1003,7 +1004,7 @@ class PemeriksaController extends BaseController
             }
         } elseif ($type === 'lpj') {
             $row = $this->getLpjReview($id);
-            if ($row && $row['status_verifikasi'] !== 'Draft' && PemeriksaWorkflow::lpjReviewerRole($row['jenis_organisasi']) === $roleId) {
+            if ($row && $row['status_verifikasi'] !== 'Draft' && $this->canViewLpj($row)) {
                 if (empty($row['file_lpj'])) {
                     return $this->response->setStatusCode(422)
                         ->setContentType('text/plain', 'UTF-8')
@@ -1201,7 +1202,7 @@ class PemeriksaController extends BaseController
                 if ($roleId === 2) {
                     $query->join('pengguna pp', 'pp.id_pengguna = ' . (int) session()->get('id_pengguna'), 'inner', false)
                         ->join('organisasi op', 'op.id_organisasi = pp.id_organisasi', 'inner')
-                        ->where("REPLACE(o.prodi_fakultas_induk, ' - FST', '') = op.nama_organisasi", null, false);
+                        ->where('o.id_induk', 'op.id_organisasi', false);
                 }
 
                 $rows = $query->get()->getResultArray();
@@ -1292,18 +1293,21 @@ class PemeriksaController extends BaseController
         if (($type === '' || $type === 'lpj') && in_array($roleId, [2, 3, 4], true)) {
             $lpjTypes = match ($roleId) {
                 2 => ['HIMA'],
-                3 => ['UKM Fakultas', 'DEMA Fakultas'],
+                3 => ['HIMA', 'UKM Fakultas', 'DEMA Fakultas'],
                 4 => ['UKM Universitas', 'DEMA Universitas'],
             };
             $rows = $db->table('lpj l')
                 ->select(
                     'l.*, pk.kode_pengajuan, pk.nama_kegiatan, pk.waktu_submit, ' .
-                    'o.nama_organisasi, o.jenis_organisasi, u.nama AS nama_pengaju'
+                    'pk.id_organisasi, pk.tahap_saat_ini, pk.status_pengajuan, ' .
+                    'o.nama_organisasi, o.jenis_organisasi, o.id_induk AS hima_prodi_id, o.prodi_fakultas_induk, ' .
+                    'prodi.id_induk AS hima_fakultas_id, u.nama AS nama_pengaju'
                 )
                 ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = l.id_pengajuan', 'inner')
                 ->join('organisasi o', 'o.id_organisasi = pk.id_organisasi', 'inner')
+                ->join('organisasi prodi', 'prodi.id_organisasi = o.id_induk', 'left')
                 ->join('pengguna u', 'u.id_pengguna = pk.id_pengaju', 'inner')
-                ->where('l.status_verifikasi', 'Belum Diperiksa')
+                ->whereIn('l.status_verifikasi', ['Belum Diperiksa', 'Diproses'])
                 ->where('l.id_lpj = (SELECT l2.id_lpj FROM lpj l2 WHERE l2.id_pengajuan = l.id_pengajuan ORDER BY l2.versi_revisi DESC, l2.id_lpj DESC LIMIT 1)', null, false)
                 ->whereIn('o.jenis_organisasi', $lpjTypes)
                 ->orderBy('l.tanggal_unggah', 'DESC')
@@ -1312,6 +1316,9 @@ class PemeriksaController extends BaseController
                 ->getResultArray();
 
             foreach ($rows as $row) {
+                if (!$this->lpjBelongsToReviewer($row, $roleId)) {
+                    continue;
+                }
                 $tasks[] = [
                     'type'         => 'lpj',
                     'label'        => 'LPJ',
@@ -1468,19 +1475,31 @@ class PemeriksaController extends BaseController
             };
         } elseif ($type === 'lpj') {
             $historyIdPengajuan = (int) $target['row']['id_pengajuan'];
-            $db->table('lpj')
-                ->where('id_lpj', $id)
-                ->update(['status_verifikasi' => $status]);
             if ($action === 'Setuju') {
+                $transition = PemeriksaWorkflow::afterLpjApproval($roleId, $target['row']['jenis_organisasi']);
+                $status = $transition['lpjStatus'];
+                $nextRole = $transition['nextRole'];
+                $db->table('lpj')
+                    ->where('id_lpj', $id)
+                    ->update(['status_verifikasi' => $transition['lpjStatus']]);
                 $db->table('pengajuan_kegiatan')
                     ->where('id_pengajuan', $historyIdPengajuan)
                     ->update([
-                        'status_pengajuan' => 'Selesai',
-                        'tahap_saat_ini'   => 'Selesai',
+                        'status_pengajuan' => $transition['status'],
+                        'tahap_saat_ini'   => $transition['stage'],
                     ]);
+            } else {
+                $db->table('lpj')
+                    ->where('id_lpj', $id)
+                    ->update(['status_verifikasi' => $status]);
+                $db->table('pengajuan_kegiatan')
+                    ->where('id_pengajuan', $historyIdPengajuan)
+                    ->update(['tahap_saat_ini' => 'LPJ']);
             }
             $notificationText = match ($action) {
-                'Setuju' => 'LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" telah disetujui.',
+                'Setuju' => $nextRole
+                    ? 'Pemeriksaan LPJ oleh Prodi selesai. LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" diteruskan ke Fakultas/Akademik.'
+                    : 'LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" telah disetujui.',
                 'Revisi' => 'LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" perlu direvisi. Periksa catatan pemeriksa.',
                 default  => 'LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" ditolak. Periksa catatan pemeriksa.',
             };
@@ -1527,11 +1546,20 @@ class PemeriksaController extends BaseController
             'waktu'         => date('Y-m-d H:i:s'),
         ]);
 
-        if ($nextRole !== null) {
+        if ($nextRole !== null && $type === 'proposal') {
             $this->notifyRole(
                 $nextRole,
                 'Proposal "' . $target['row']['nama_kegiatan'] . '" (' . $target['row']['kode_pengajuan'] . ') menunggu pemeriksaan Fakultas/Akademik.',
                 $id
+            );
+        }
+        if ($nextRole !== null && $type === 'lpj') {
+            $facultyId = $this->resolveLpjFacultyId($target['row']);
+            $this->notifyRole(
+                $nextRole,
+                'LPJ kegiatan "' . $target['row']['nama_kegiatan'] . '" (' . $target['row']['kode_pengajuan'] . ') menunggu pemeriksaan Fakultas/Akademik.',
+                $historyIdPengajuan,
+                $facultyId
             );
         }
 
@@ -1718,8 +1746,8 @@ class PemeriksaController extends BaseController
 
             return [
                 'row'      => $row,
-                'assigned' => PemeriksaWorkflow::lpjReviewerRole($row['jenis_organisasi']) === (int) session()->get('id_role')
-                    && $row['status_verifikasi'] === 'Belum Diperiksa'
+                'assigned' => $this->isAssignedLpj($row)
+                    && in_array($row['status_verifikasi'], ['Belum Diperiksa', 'Diproses'], true)
                     && $latestLpj
                     && (int) $latestLpj['id_lpj'] === $id,
             ];
@@ -1792,10 +1820,13 @@ class PemeriksaController extends BaseController
             ->table('lpj l')
             ->select(
                 'l.*, pk.kode_pengajuan, pk.nama_kegiatan, pk.tanggal_kegiatan, pk.lokasi_kegiatan, ' .
-                'pk.id_pengaju, o.nama_organisasi, o.jenis_organisasi, u.nama AS nama_pengaju'
+                'pk.id_pengaju, pk.status_pengajuan, pk.tahap_saat_ini, pk.id_organisasi, ' .
+                'o.nama_organisasi, o.jenis_organisasi, o.id_induk AS hima_prodi_id, ' .
+                'prodi.id_induk AS hima_fakultas_id, u.nama AS nama_pengaju'
             )
             ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = l.id_pengajuan', 'inner')
             ->join('organisasi o', 'o.id_organisasi = pk.id_organisasi', 'inner')
+            ->join('organisasi prodi', 'prodi.id_organisasi = o.id_induk', 'left')
             ->join('pengguna u', 'u.id_pengguna = pk.id_pengaju', 'inner')
             ->where('l.id_lpj', $id)
             ->get()
@@ -1957,12 +1988,211 @@ class PemeriksaController extends BaseController
         }
         $db = \Config\Database::connect();
         $row = $db->table('pengguna pp')
-            ->select('op.nama_organisasi AS prodi_pemeriksa, o.prodi_fakultas_induk')
+            ->select('op.id_organisasi AS prodi_id')
             ->join('organisasi op', 'op.id_organisasi = pp.id_organisasi', 'inner')
-            ->join('organisasi o', 'o.id_organisasi = ' . (int) $proposal['id_organisasi'], 'inner', false)
             ->where('pp.id_pengguna', (int) session()->get('id_pengguna'))
             ->get()->getRowArray();
-        return $row && str_replace(' - FST', '', (string) $row['prodi_fakultas_induk']) === (string) $row['prodi_pemeriksa'];
+        if (!$row) {
+            return false;
+        }
+        $db = \Config\Database::connect();
+        $orgRow = $db->table('organisasi')
+            ->select('id_induk')
+            ->where('id_organisasi', (int) $proposal['id_organisasi'])
+            ->get()->getRowArray();
+        return (int) ($orgRow['id_induk'] ?? 0) === (int) $row['prodi_id'];
+    }
+
+    private function resolveLpjFacultyId(array $lpj): ?int
+    {
+        if (($lpj['jenis_organisasi'] ?? '') !== 'HIMA') {
+            return null;
+        }
+
+        $facultyId = (int) ($lpj['hima_fakultas_id'] ?? 0);
+        if ($facultyId > 0) {
+            return $facultyId;
+        }
+
+        $db = \Config\Database::connect();
+        $row = $db->table('organisasi hima')
+            ->select('prodi.id_induk AS faculty_id', false)
+            ->join('organisasi prodi', 'prodi.id_organisasi = hima.id_induk', 'inner')
+            ->where('hima.id_organisasi', (int) ($lpj['id_organisasi'] ?? 0))
+            ->get()
+            ->getRowArray();
+
+        return (int) ($row['faculty_id'] ?? 0) ?: null;
+    }
+
+    private function lpjBelongsToReviewer(array $lpj, int $roleId): bool
+    {
+        $organizationType = (string) ($lpj['jenis_organisasi'] ?? '');
+        $expectedRole = PemeriksaWorkflow::lpjReviewerRole($organizationType);
+        if ($expectedRole === null) {
+            return false;
+        }
+
+        $actorId = (int) session()->get('id_pengguna');
+        $actor = \Config\Database::connect()
+            ->table('pengguna')
+            ->select('id_organisasi')
+            ->where('id_pengguna', $actorId)
+            ->get()
+            ->getRowArray();
+        $actorOrgId = (int) ($actor['id_organisasi'] ?? 0);
+
+        if ($roleId === 2 && $organizationType === 'HIMA') {
+            return $actorOrgId > 0
+                && $actorOrgId === (int) ($lpj['hima_prodi_id'] ?? $lpj['id_induk'] ?? 0)
+                && ($lpj['status_verifikasi'] ?? '') === 'Belum Diperiksa';
+        }
+
+        if ($roleId === 3 && $organizationType === 'HIMA') {
+            $facultyId = $this->resolveLpjFacultyId($lpj);
+            return $actorOrgId > 0
+                && $actorOrgId === $facultyId
+                && in_array((string) ($lpj['status_verifikasi'] ?? ''), ['Belum Diperiksa', 'Diproses'], true)
+                && in_array((string) ($lpj['tahap_saat_ini'] ?? ''), ['Fakultas/Akademik', 'Fakultas', 'Pemeriksa 2'], true);
+        }
+
+        if ($roleId === 3 && in_array($organizationType, ['UKM Fakultas', 'DEMA Fakultas'], true)) {
+            if (($lpj['status_verifikasi'] ?? '') !== 'Belum Diperiksa') {
+                return false;
+            }
+
+            $orgId = (int) ($lpj['hima_prodi_id'] ?? $lpj['id_induk'] ?? 0);
+            if ($orgId > 0) {
+                return $actorOrgId === $orgId;
+            }
+
+            $facultyName = trim((string) ($lpj['prodi_fakultas_induk'] ?? ''));
+            if ($facultyName === '' || $actorOrgId <= 0) {
+                return false;
+            }
+            $actorOrg = \Config\Database::connect()
+                ->table('organisasi')
+                ->select('nama_organisasi')
+                ->where('id_organisasi', $actorOrgId)
+                ->get()
+                ->getRowArray();
+            return strcasecmp((string) ($actorOrg['nama_organisasi'] ?? ''), $facultyName) === 0;
+        }
+
+        if ($roleId === 4 && in_array($organizationType, ['UKM Universitas', 'DEMA Universitas'], true)) {
+            return ($lpj['status_verifikasi'] ?? '') === 'Belum Diperiksa';
+        }
+
+        return $expectedRole === $roleId;
+    }
+
+    private function isAssignedLpj(array $lpj): bool
+    {
+        $roleId = (int) session()->get('id_role');
+        $status = (string) ($lpj['status_verifikasi'] ?? '');
+
+        if (($lpj['jenis_organisasi'] ?? '') === 'HIMA') {
+            if ($roleId === 2) {
+                return $status === 'Belum Diperiksa' && $this->lpjBelongsToReviewer($lpj, 2);
+            }
+            if ($roleId === 3) {
+                return in_array($status, ['Belum Diperiksa', 'Diproses'], true)
+                    && $this->lpjBelongsToReviewer($lpj, 3);
+            }
+            return false;
+        }
+
+        return PemeriksaWorkflow::lpjReviewerRole((string) $lpj['jenis_organisasi']) === $roleId
+            && $status === 'Belum Diperiksa';
+    }
+
+    private function canViewLpj(array $lpj): bool
+    {
+        $roleId = (int) session()->get('id_role');
+        $organizationType = (string) ($lpj['jenis_organisasi'] ?? '');
+
+        if ($organizationType === 'HIMA') {
+            if ($roleId === 2) {
+                return $this->lpjBelongsToReviewer($lpj, 2)
+                    || $this->lpjBelongsToProdiHistory($lpj);
+            }
+            if ($roleId === 3) {
+                return $this->lpjBelongsToReviewer($lpj, 3)
+                    || $this->lpjBelongsToFacultyHistory($lpj);
+            }
+            return false;
+        }
+
+        if (PemeriksaWorkflow::lpjReviewerRole($organizationType) !== $roleId) {
+            return false;
+        }
+
+        if ($roleId === 3 && in_array($organizationType, ['UKM Fakultas', 'DEMA Fakultas'], true)) {
+            $actorId = (int) session()->get('id_pengguna');
+            $actor = \Config\Database::connect()
+                ->table('pengguna')
+                ->select('id_organisasi')
+                ->where('id_pengguna', $actorId)
+                ->get()
+                ->getRowArray();
+            $actorOrgId = (int) ($actor['id_organisasi'] ?? 0);
+            $facultyOrgId = (int) ($lpj['hima_prodi_id'] ?? $lpj['id_induk'] ?? 0);
+            return $actorOrgId > 0 && $facultyOrgId > 0 && $actorOrgId === $facultyOrgId;
+        }
+
+        return true;
+    }
+
+    private function lpjBelongsToProdiHistory(array $lpj): bool
+    {
+        $actorId = (int) session()->get('id_pengguna');
+        if ($actorId <= 0) {
+            return false;
+        }
+
+        $actor = \Config\Database::connect()
+            ->table('pengguna')
+            ->select('id_organisasi')
+            ->where('id_pengguna', $actorId)
+            ->get()
+            ->getRowArray();
+        $actorOrgId = (int) ($actor['id_organisasi'] ?? 0);
+        $prodiId = (int) ($lpj['hima_prodi_id'] ?? 0);
+        if ($prodiId <= 0 || $actorOrgId !== $prodiId) {
+            return false;
+        }
+
+        $decision = \Config\Database::connect()
+            ->table('keputusan')
+            ->where('id_pengajuan', (int) ($lpj['id_pengajuan'] ?? 0))
+            ->where('objek_pemeriksaan', 'LPJ')
+            ->where('id_pemeriksa', $actorId)
+            ->get()
+            ->getRowArray();
+
+        return $decision !== null;
+    }
+
+    private function lpjBelongsToFacultyHistory(array $lpj): bool
+    {
+        $actorId = (int) session()->get('id_pengguna');
+        if ($actorId <= 0) {
+            return false;
+        }
+
+        $facultyId = $this->resolveLpjFacultyId($lpj);
+        $actor = \Config\Database::connect()
+            ->table('pengguna')
+            ->select('id_organisasi')
+            ->where('id_pengguna', $actorId)
+            ->get()
+            ->getRowArray();
+
+        if ((int) ($actor['id_organisasi'] ?? 0) !== $facultyId) {
+            return false;
+        }
+
+        return true;
     }
 
     private function isAssignedProposal(array $proposal): bool
@@ -2013,12 +2243,13 @@ class PemeriksaController extends BaseController
         };
     }
 
-    private function notifyRole(int $roleId, string $message, ?int $idPengajuan = null): void
+    private function notifyRole(int $roleId, string $message, ?int $idPengajuan = null, ?int $idOrganisasi = null): void
     {
         $db = \Config\Database::connect();
         $recipients = $db->table('pengguna')
             ->select('id_pengguna')
             ->where('id_role', $roleId)
+            ->when($idOrganisasi !== null, static fn ($q) => $q->where('id_organisasi', $idOrganisasi))
             ->where('status_akun', 'Aktif')
             ->get()
             ->getResultArray();

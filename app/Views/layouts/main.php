@@ -29,6 +29,13 @@ foreach (['success' => 'Berhasil', 'error' => 'Gagal', 'warning' => 'Peringatan'
         $flashMessages[] = ['type' => $type, 'title' => $title, 'message' => (string) $message];
     }
 }
+if (count($flashMessages) > 1) {
+    $priority = ['success' => 4, 'error' => 3, 'warning' => 2, 'info' => 1];
+    usort($flashMessages, static fn (array $a, array $b): int =>
+        ($priority[$b['type']] ?? 0) <=> ($priority[$a['type']] ?? 0)
+    );
+    $flashMessages = [array_shift($flashMessages)];
+}
 ?>
 <div id="si-toast-container" class="si-toast-container" aria-live="polite" aria-atomic="true"></div>
 <div class="si-dialog-overlay" id="si-confirm-dialog" hidden>

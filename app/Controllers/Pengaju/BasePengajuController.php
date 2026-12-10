@@ -180,10 +180,16 @@ abstract class BasePengajuController extends BaseController
     {
         $jenis = $pengaju['jenis_organisasi'] ?? '';
         $roleId = PemeriksaWorkflow::lpjReviewerRole($jenis) ?? 4;
+        $idOrganisasi = null;
+
+        if ($jenis === 'HIMA') {
+            $idOrganisasi = $this->resolveHimaProdiId($pengaju);
+        }
 
         return [
             'role_id' => $roleId,
             'label'   => PemeriksaWorkflow::stageForRole($roleId) ?? 'Wakil Rektor',
+            'id_organisasi' => $idOrganisasi,
         ];
     }
 
@@ -194,12 +200,12 @@ abstract class BasePengajuController extends BaseController
     {
         if (($pengaju['jenis_organisasi'] ?? '') !== 'HIMA') return null;
         $db = \Config\Database::connect();
-        $row = $db->table('organisasi prodi')
-            ->select('prodi.id_organisasi')
-            ->where('prodi.jenis_organisasi', 'Unit Pemeriksa')
-            ->where('prodi.nama_organisasi', str_replace(' - FST', '', (string) ($pengaju['prodi_fakultas_induk'] ?? '')))
+        $row = $db->table('organisasi hima')
+            ->select('hima.id_induk AS prodi_id')
+            ->where('hima.id_organisasi', (int) ($pengaju['id_organisasi'] ?? 0))
+            ->where('hima.jenis_organisasi', 'HIMA')
             ->get()->getRowArray();
-        return $row ? (int) $row['id_organisasi'] : null;
+        return (int) ($row['prodi_id'] ?? 0) ?: null;
     }
 
     protected function notifyRole(int $roleId, string $pesan, ?int $idPengajuan = null, ?int $idPeminjaman = null, ?int $idOrganisasi = null): void

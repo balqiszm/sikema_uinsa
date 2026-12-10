@@ -414,7 +414,8 @@ class LpjController extends BasePengajuController
                 $verifikator['role_id'],
                 'LPJ kegiatan "' . $pengajuan['nama_kegiatan'] . '" telah dikirim dan menunggu verifikasi ' . $verifikator['label'] . '.',
                 $idPengajuan,
-                null
+                null,
+                $verifikator['id_organisasi'] ?? null
             );
         }
 

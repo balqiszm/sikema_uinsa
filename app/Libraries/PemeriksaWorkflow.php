@@ -100,6 +100,30 @@ final class PemeriksaWorkflow
         };
     }
 
+    /**
+     * @return array{status: string, lpjStatus: string, stage: string, nextRole: ?int, final: bool}
+     */
+    public static function afterLpjApproval(int $roleId, string $organizationType): array
+    {
+        if ($roleId === 2 && $organizationType === 'HIMA') {
+            return [
+                'status'    => 'Disetujui',
+                'lpjStatus' => 'Diproses',
+                'stage'     => 'Fakultas/Akademik',
+                'nextRole'  => 3,
+                'final'     => false,
+            ];
+        }
+
+        return [
+            'status'    => 'Selesai',
+            'lpjStatus' => 'Disetujui',
+            'stage'     => 'Selesai',
+            'nextRole'  => null,
+            'final'     => true,
+        ];
+    }
+
     public static function proposalSkIssuerRole(string $organizationType): ?int
     {
         return match ($organizationType) {

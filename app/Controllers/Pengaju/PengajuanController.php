@@ -1172,7 +1172,8 @@ class PengajuanController extends BasePengajuController
                 $targetRoleId,
                 'Revisi proposal "' . $updatePengajuan['nama_kegiatan'] . '" (' . $pengajuan['kode_pengajuan'] . ') telah diajukan kembali.',
                 $id,
-                null
+                null,
+                $fallbackExaminer['id_organisasi'] ?? null
             );
         }
 

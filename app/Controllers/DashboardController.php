@@ -59,7 +59,7 @@ class DashboardController extends BaseController
                     ->getResultArray();
 
                 $lpjRows = $db->table('lpj l')
-                    ->select('l.*, pk.nama_kegiatan, pk.status_pengajuan')
+                    ->select('l.*, pk.nama_kegiatan, pk.status_pengajuan, pk.tahap_saat_ini')
                     ->join('pengajuan_kegiatan pk', 'pk.id_pengajuan = l.id_pengajuan', 'inner')
                     ->where('pk.id_organisasi', $idOrg)
                     ->whereIn('pk.status_pengajuan', ['Disetujui', 'Selesai'])
@@ -134,17 +134,20 @@ class DashboardController extends BaseController
                     ];
                 }
 
-                $lpjReviewer = match ($pengaju['jenis_organisasi'] ?? '') {
-                    'HIMA' => 'Prodi',
-                    'UKM Fakultas', 'DEMA Fakultas' => 'Fakultas/Akademik',
-                    default => 'Wakil Rektor',
-                };
                 foreach ($lpjRows as $lpj) {
-                    if ($lpj['status_verifikasi'] === 'Belum Diperiksa') {
+                    if (in_array($lpj['status_verifikasi'], ['Belum Diperiksa', 'Diproses'], true)) {
                         $stats['lpj_diproses']++;
                     } elseif ($lpj['status_verifikasi'] === 'Perlu Revisi') {
                         $stats['lpj_revisi']++;
                     }
+                    $lpjReviewer = match ($pengaju['jenis_organisasi'] ?? '') {
+                        'HIMA' => (
+                            $lpj['status_verifikasi'] === 'Diproses'
+                            || in_array($lpj['tahap_saat_ini'] ?? '', ['Fakultas/Akademik', 'Fakultas', 'Pemeriksa 2'], true)
+                        ) ? 'Fakultas/Akademik' : 'Prodi',
+                        'UKM Fakultas', 'DEMA Fakultas' => 'Fakultas/Akademik',
+                        default => 'Wakil Rektor',
+                    };
                     $isApproved = $lpj['status_verifikasi'] === 'Disetujui';
                     $recentItems[] = [
                         'sort_date' => $lpj['tanggal_unggah'],
